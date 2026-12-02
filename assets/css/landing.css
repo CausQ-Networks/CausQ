@@ -1,0 +1,45 @@
+/* CausQ briefing landing page. Scoped add-on for /landing-page/. */
+
+.lp-stats{
+  margin-top: 48px;
+  padding: 8px 0;
+  background:
+    radial-gradient(rgba(255,255,255,.13) 1px, transparent 1.4px),
+    linear-gradient(160deg, var(--sq-deep), var(--sq-abyss));
+  background-size: 14px 14px, cover;
+  border: 0;
+}
+
+.lp-brief{
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) 1.15fr;
+  gap: 56px;
+  align-items: start;
+}
+.lp-brief .sq-btn{ margin-top: 28px; }
+.lp-brief .sq-fine{ margin-top: 22px; }
+
+.lp-card{
+  background: var(--sq-paper);
+  border: 1px solid var(--sq-line);
+  padding: 28px 28px 22px;
+}
+.lp-card .field{ margin-bottom: 16px; }
+.lp-card .field.row{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.lp-card .form-note{
+  margin-top: 12px;
+  font-size: .85rem;
+  color: var(--sq-mute);
+}
+.lp-card .form-success p{ color: var(--sq-mute); margin-top: 8px; }
+
+@media (max-width: 900px){
+  .lp-brief{ grid-template-columns: 1fr; gap: 32px; }
+}
+@media (max-width: 640px){
+  .lp-card .field.row{ grid-template-columns: 1fr; }
+}
