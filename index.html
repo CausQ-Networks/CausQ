@@ -3,14 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-9E2P7FB4HZ"></script>
+  <!-- Google tag (gtag.js), loaded after first paint -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-
     gtag('config', 'G-9E2P7FB4HZ');
+    function loadCausqGtag(){
+      if (window.__causqGtag) return;
+      window.__causqGtag = true;
+      var s = document.createElement('script');
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=G-9E2P7FB4HZ';
+      s.async = true;
+      document.head.appendChild(s);
+    }
+    function armCausqGtag(){
+      ['pointerdown','keydown','scroll','touchstart'].forEach(function(evt){
+        window.addEventListener(evt, loadCausqGtag, { once: true, passive: true });
+      });
+      setTimeout(loadCausqGtag, 8000);
+    }
+    window.addEventListener('load', function(){
+      if ('requestIdleCallback' in window) requestIdleCallback(armCausqGtag, { timeout: 4000 });
+      else setTimeout(armCausqGtag, 1600);
+    });
   </script>
   <title>CausQ | AI, Network &amp; Quantum Security Services</title>
   <meta name="description" content="Senior CausQ engineers build AI-native operations, modern networks and quantum-era security, from architecture to deployment and documented handover." />
@@ -42,11 +58,14 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=optional" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=optional" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=optional" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="assets/css/styles.css?v=20261229g" />
   <link rel="stylesheet" href="assets/css/theme.css?v=20261229g" />
-  <link rel="stylesheet" href="assets/css/home-hv.css?v=20261229an" />
-  <link rel="preload" href="assets/img/motion/hero/0001.webp" as="image" />
+  <link rel="stylesheet" href="assets/css/home-hv.css?v=20261229aq" />
+  <link rel="preload" as="image" href="assets/img/motion/hero-poster.avif" type="image/avif" fetchpriority="high" media="(min-width: 821px)" />
+  <link rel="preload" as="image" href="assets/img/motion/hero-poster-sm.avif" type="image/avif" fetchpriority="high" media="(max-width: 820px)" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Are you really vendor-agnostic?","acceptedAnswer":{"@type":"Answer","text":"Yes. We carry deep certifications across Cisco, Juniper, Arista, Palo Alto Networks, NVIDIA and the hyperscalers, but no resale targets. The architecture is chosen for your requirements, and we put the reasoning in writing."}},{"@type":"Question","name":"How senior is the team, actually?","acceptedAnswer":{"@type":"Answer","text":"The engineers who scope your program deliver your program. Our bench is built from people who have run enterprise estates themselves, and we keep teams small enough that you know everyone on them."}},{"@type":"Question","name":"Do you work globally?","acceptedAnswer":{"@type":"Answer","text":"Yes. Delivery is remote-first with on-site presence where the work needs hands on hardware, and managed operations follow the sun, 24/7."}},{"@type":"Question","name":"How does an engagement start?","acceptedAnswer":{"@type":"Answer","text":"With a free briefing. If there is a fit, the usual next step is a fixed-scope assessment that produces a roadmap you own, whether or not we deliver it."}},{"@type":"Question","name":"Will we be locked in?","acceptedAnswer":{"@type":"Answer","text":"No. Everything we build is documented, automated and handed over. Lock-in is a design flaw, and we treat it as one."}},{"@type":"Question","name":"Can you work alongside our existing partners?","acceptedAnswer":{"@type":"Answer","text":"Routinely. We integrate with incumbent MSPs, carriers and resellers, and we are comfortable being the smallest, most senior team in the room."}}]}</script>
 </head>
 <body class="home-hv" id="top">
@@ -58,7 +77,12 @@
       <div class="hv-hero-pin">
         <canvas class="hv-glass-canvas" id="heroGlass" aria-hidden="true"></canvas>
         <div class="hv-glass-fallback" aria-hidden="true"></div>
-        <img class="hv-glass-poster" src="assets/img/motion/hero/0001.webp" alt="" width="1280" height="720" decoding="async">
+        <picture class="hv-glass-poster">
+          <source type="image/avif" media="(max-width: 820px)" srcset="assets/img/motion/hero-poster-sm.avif" />
+          <source type="image/webp" media="(max-width: 820px)" srcset="assets/img/motion/hero-poster-sm.webp" />
+          <source type="image/avif" srcset="assets/img/motion/hero-poster.avif" />
+          <img src="assets/img/motion/hero-poster.webp" alt="" width="1280" height="720" fetchpriority="high" decoding="sync">
+        </picture>
         <div class="hv-wrap hv-hero-copy">
           <div class="hv-hero-lead">
             <div class="hv-badge">Vendor-agnostic <b>engineer-led</b> delivery</div>
@@ -104,7 +128,7 @@
         <div class="hv-track" id="capTrack">
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/do-ai.jpg" alt="" loading="lazy" decoding="async">
+              <img data-src="assets/img/do-ai.jpg" alt="" decoding="async">
               <span class="tag">AI</span>
               <div class="metric">3&times;<small>Faster AI to production</small></div>
             </div>
@@ -117,7 +141,7 @@
           </article>
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/do-network.jpg" alt="" loading="lazy" decoding="async">
+              <img data-src="assets/img/do-network.jpg" alt="" decoding="async">
               <span class="tag">Network</span>
               <div class="metric">60%<small>Less network overhead on modernized estates</small></div>
             </div>
@@ -130,7 +154,7 @@
           </article>
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/do-quantum.jpg" alt="" loading="lazy" decoding="async">
+              <img data-src="assets/img/do-quantum.jpg" alt="" decoding="async">
               <span class="tag">Quantum</span>
               <div class="metric">CBOM<small>Cryptographic inventory before migration</small></div>
             </div>
@@ -143,7 +167,7 @@
           </article>
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/dashboard-xsoar.png" alt="" loading="lazy" decoding="async">
+              <img data-src="assets/img/dashboard-xsoar.png" alt="" decoding="async">
               <span class="tag">SecOps</span>
               <div class="metric">XSIAM<small>Detection, automation and response, engineered</small></div>
             </div>
@@ -258,7 +282,7 @@
           <button type="button" data-tab="handover" role="tab" aria-selected="false">Hand over</button>
         </div>
         <div class="hv-stage" id="workStage">
-          <figure><img id="workImg" src="assets/img/do-hero.jpg" alt="CausQ engineers assessing an enterprise estate" loading="lazy" decoding="async"></figure>
+          <figure><img id="workImg" data-src="assets/img/do-hero.jpg" alt="CausQ engineers assessing an enterprise estate" decoding="async"></figure>
           <div class="copy" style="text-align:left">
             <h3 id="workTitle">See the estate before anyone touches it.</h3>
             <p class="hv-lead" id="workCopy">Surveys, discovery and cryptographic inventory. Every key, link and dependency mapped.</p>
@@ -393,15 +417,15 @@
         </div>
         <div class="hv-notes">
           <a class="hv-note" href="article-harvest-now-decrypt-later.html">
-            <img src="assets/img/think-feature.jpg" alt="" loading="lazy" decoding="async">
+            <img data-src="assets/img/think-feature.jpg" alt="" decoding="async">
             <div class="body"><span class="cat">Quantum</span><h3>Harvest now, decrypt later</h3><p>A pragmatic plan to become crypto-agile before the deadline finds you.</p></div>
           </a>
           <a class="hv-note" href="article-zero-trust.html">
-            <img src="assets/img/think-2.jpg" alt="" loading="lazy" decoding="async">
+            <img data-src="assets/img/think-2.jpg" alt="" decoding="async">
             <div class="body"><span class="cat">Security</span><h3>Zero Trust is a way of running the network</h3><p>How to operationalize identity-first security without grinding the business to a halt.</p></div>
           </a>
           <a class="hv-note" href="article-three-programs.html">
-            <img src="assets/img/think-3.jpg" alt="" loading="lazy" decoding="async">
+            <img data-src="assets/img/think-3.jpg" alt="" decoding="async">
             <div class="body"><span class="cat">Operating model</span><h3>One system, not three programs</h3><p>The organisational design that lets AI, network and security compound.</p></div>
           </a>
         </div>
@@ -419,8 +443,8 @@
   <div class="hv-dock"><a href="contact.html">Book a briefing &rarr;</a></div>
   <div id="footer-mount"></div>
   <div id="logo-mount" hidden></div>
-  <script src="assets/js/main.js?v=20261229g"></script>
-  <script src="assets/js/glass-scene.js?v=20261229am" defer></script>
-  <script src="assets/js/home-hv.js?v=20261229am" defer></script>
+  <script src="assets/js/main.js?v=20261229aq" defer></script>
+  <script src="assets/js/glass-scene.js?v=20261229aq" defer></script>
+  <script src="assets/js/home-hv.js?v=20261229aq" defer></script>
 </body>
 </html>

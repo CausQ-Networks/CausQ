@@ -48,6 +48,7 @@ deployment:
     - /bin/cp -fR assets $DEPLOYPATH
     # Glass motion sequence, section motifs, and homepage scripts
     - /bin/mkdir -p $DEPLOYPATH/assets/img/motion/hero
+    - /bin/mkdir -p $DEPLOYPATH/assets/img/motion/hero-sm
     - /bin/cp -fR assets/img/motion/. $DEPLOYPATH/assets/img/motion/
     - /bin/cp -f assets/js/glass-scene.js $DEPLOYPATH/assets/js/
     - /bin/cp -f assets/js/home-hv.js $DEPLOYPATH/assets/js/

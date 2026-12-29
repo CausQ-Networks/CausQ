@@ -48,7 +48,8 @@ body.home-hv{
   width:100%; height:100%;
   display:block;
 }
-.hv-glass-canvas{ z-index:0; }
+.hv-glass-canvas{ z-index:0; opacity:0; }
+html.glass-ready .hv-glass-canvas{ opacity:1; }
 .hv-glass-poster,
 .hv-glass-fallback{
   z-index:0;
@@ -57,6 +58,12 @@ body.home-hv{
   pointer-events:none;
 }
 .hv-glass-poster{
+  object-fit:contain;
+  object-position:center center;
+}
+.hv-glass-poster img{
+  width:100%;
+  height:100%;
   object-fit:contain;
   object-position:center center;
 }
@@ -72,7 +79,8 @@ body.home-hv{
 html.glass-ready .hv-glass-poster,
 html.glass-ready .hv-glass-fallback{ opacity:0; }
 html.reduce-motion .hv-glass-canvas{ display:none; }
-html.reduce-motion .hv-glass-poster{ opacity:1; }
+html.reduce-motion .hv-glass-poster,
+html.reduce-motion .hv-glass-poster img{ opacity:1; }
 .hv-hero-copy{
   position:relative;
   z-index:2;
@@ -442,6 +450,7 @@ body.home-hv{ padding-bottom:46px; }
   .hv-hero-pin{ position:sticky; top:0; height:100svh; min-height:100svh; }
   .hv-hero-copy{ min-height:100svh; padding:188px 18px 148px; justify-content:center; }
   .hv-glass-poster{ object-fit:contain; object-position:center top; height:42%; top:0; bottom:auto; }
+  .hv-glass-poster img{ object-fit:contain; object-position:center top; }
   .hv-hero-copy::before{ height:min(480px, 64vh); background:radial-gradient(ellipse at center, rgba(248,252,255,.46) 0%, rgba(248,252,255,.16) 50%, transparent 76%); }
   .hv-stats{ grid-template-columns:repeat(3,1fr); gap:8px; margin-top:22px; width:100%; }
   .hv-stat-group{ display:contents; }
