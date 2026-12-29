@@ -1,0 +1,110 @@
+name: Deploy site
+
+# Ships the static marketing site to the Namecheap cPanel docroot.
+# Prefers the host's cPanel Git clone and .cpanel.yml. If that clone is
+# missing, rsyncs only the paths .cpanel.yml already deploys.
+#
+# Required repo secrets (same SSH set as deploy-portal.yml):
+#   SSH_HOST    Namecheap host, usually serverNNN.web-hosting.com
+#   SSH_PORT    Namecheap shared SSH is usually 21098
+#   SSH_USER    cPanel user, currently tufadsas
+#   SSH_KEY     private deploy key
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "portal/**"
+      - "worker/**"
+      - "backend/**"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -euo pipefail
+          for name in SSH_KEY SSH_HOST SSH_USER SSH_PORT; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required secret: $name" >&2
+              exit 1
+            fi
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          cat >> ~/.ssh/config <<EOF
+          Host deploy
+            HostName ${SSH_HOST}
+            User ${SSH_USER}
+            Port ${SSH_PORT}
+            IdentityFile ~/.ssh/id_deploy
+            StrictHostKeyChecking accept-new
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Deploy via cPanel Git, or rsync fallback
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          set +e
+          ssh deploy "EXPECTED_SHA=${EXPECTED_SHA} DEPLOYPATH=/home/tufadsas/causq.com bash -s" \
+            < .github/scripts/deploy-site-remote.sh
+          remote_status=$?
+          set -e
+
+          if [ "$remote_status" -eq 0 ]; then
+            echo "Deployed with cPanel Version Control."
+            exit 0
+          fi
+          if [ "$remote_status" -ne 2 ]; then
+            echo "cPanel deployment failed with status $remote_status." >&2
+            exit "$remote_status"
+          fi
+
+          echo "No cPanel Git repository found. Rsyncing .cpanel.yml paths."
+          python3 .github/scripts/rsync-cpanel-paths.py
+          echo "Deployed commit: ${EXPECTED_SHA}"
+
+      - name: Smoke check origin homepage
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          set -euo pipefail
+          origin_ip="$(getent ahostsv4 "$SSH_HOST" | awk 'NR==1 { print $1 }')"
+          if [ -z "$origin_ip" ]; then
+            echo "Could not resolve SSH_HOST ($SSH_HOST) to an IP." >&2
+            exit 1
+          fi
+          echo "Origin IP: $origin_ip"
+
+          body=""
+          code=""
+          for i in $(seq 1 8); do
+            body="$(curl -fsS --resolve "causq.com:443:${origin_ip}" "https://causq.com/" || true)"
+            code="$(curl -s -o /dev/null -w '%{http_code}' --resolve "causq.com:443:${origin_ip}" "https://causq.com/" || true)"
+            echo "attempt $i: origin homepage -> HTTP $code"
+            if [ "$code" = "200" ] && printf '%s' "$body" | grep -q 'glass-scene.js' && printf '%s' "$body" | grep -q 'hero-poster.avif'; then
+              echo "Homepage contains the redesign markers."
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "Origin homepage did not serve the new design." >&2
+          echo "Last HTTP status: ${code:-none}" >&2
+          exit 1
