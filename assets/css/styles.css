@@ -1336,3 +1336,13 @@ body.dark-hero .nav:not(.scrolled) .nav-menu a:not(.btn){ color:var(--ink); }
   body.deck .section, body.deck .section-sm{ padding:30px 0 !important; page-break-before:always; }
   body.deck .stat-grid, body.deck .feat-grid, body.deck .pd-mkts, body.deck .values, body.deck .journey{ page-break-inside:avoid; }
 }
+
+/* SEO guide comparisons and code excerpts */
+.seo-table-wrap{overflow-x:auto;margin:28px 0 36px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper)}
+.seo-table{width:100%;min-width:620px;border-collapse:collapse;text-align:left}
+.seo-table th,.seo-table td{padding:18px 20px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55;color:var(--ink-soft)}
+.seo-table thead th{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--paper-warm)}
+.seo-table tbody th{color:var(--ink);font-weight:700;min-width:130px}
+.seo-table tr:last-child th,.seo-table tr:last-child td{border-bottom:0}
+.seo-code{overflow-x:auto;background:var(--night);color:#e8faff;padding:24px;border-radius:var(--r);font: .88rem/1.65 'IBM Plex Mono',monospace}
+@media(max-width:720px){.seo-table th,.seo-table td{padding:14px 16px}.seo-code{font-size:.77rem;padding:18px}}
