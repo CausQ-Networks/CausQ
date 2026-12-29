@@ -1,0 +1,26 @@
+# CausQ
+
+> CausQ is an engineer-led, vendor-agnostic consultancy for AI-native operations, enterprise network modernization and quantum-era security. It works globally and designs systems to hand over.
+
+## Core pages
+- https://causq.com/ : Overview and engagement model
+- https://causq.com/what-we-do.html : AI, network, security and cloud capabilities
+- https://causq.com/consulting-advisory.html : Strategy, assessments and migrations
+- https://causq.com/contact.html : Talk to CausQ engineers
+
+## Focused services
+- https://causq.com/agentic-network-operations.html : AI NOC architecture, closed-loop telemetry and guardrails
+- https://causq.com/network-engineer-agents.html : Agent workflows for triage, configuration review and change validation
+- https://causq.com/palo-alto-networks-professional-services.html : Independent Cortex, Prisma Access and Strata engineering
+- https://causq.com/xsiam-xsoar.html : Cortex XSIAM and XSOAR deployment and comparison
+- https://causq.com/splunk-to-xsiam-migration.html : SIEM migration with parallel detection validation
+- https://causq.com/cbom-pqc-assessment.html : Cryptographic discovery, CBOM and PQC migration planning
+
+## Engineering articles
+- https://causq.com/article-cbom.html : CBOM guide, CycloneDX example and NIST-aligned migration steps
+- https://causq.com/article-boxes-to-fabric.html : Automated network fabric
+- https://causq.com/article-network-ai-workload.html : AI workload networking
+- https://causq.com/article-zero-trust.html : Identity-first network operations
+- https://causq.com/article-harvest-now-decrypt-later.html : Long-lived data and PQC exposure
+
+CausQ works across vendors, brings senior engineers into delivery and documents systems for customer ownership. Contact: hello@causq.com.

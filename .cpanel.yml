@@ -12,6 +12,11 @@ deployment:
     - /bin/cp -f contact.html $DEPLOYPATH
     - /bin/cp -f xsiam-xsoar.html $DEPLOYPATH
     - /bin/cp -f consulting-advisory.html $DEPLOYPATH
+    - /bin/cp -f palo-alto-networks-professional-services.html $DEPLOYPATH
+    - /bin/cp -f agentic-network-operations.html $DEPLOYPATH
+    - /bin/cp -f network-engineer-agents.html $DEPLOYPATH
+    - /bin/cp -f splunk-to-xsiam-migration.html $DEPLOYPATH
+    - /bin/cp -f cbom-pqc-assessment.html $DEPLOYPATH
     - /bin/cp -f privacy.html $DEPLOYPATH
     - /bin/cp -f terms.html $DEPLOYPATH
     - /bin/cp -f refunds.html $DEPLOYPATH
@@ -36,6 +41,9 @@ deployment:
     - /bin/cp -f marketing/index.html $DEPLOYPATH/marketing/
     - /bin/mkdir -p $DEPLOYPATH/landing-page
     - /bin/cp -f landing-page/index.html $DEPLOYPATH/landing-page/
+    - /bin/cp -f sitemap.xml $DEPLOYPATH
+    - /bin/cp -f robots.txt $DEPLOYPATH
+    - /bin/cp -f llms.txt $DEPLOYPATH
     # Static assets and images
     - /bin/cp -fR assets $DEPLOYPATH
     - /bin/cp -f Logo-website-white-.webp $DEPLOYPATH
