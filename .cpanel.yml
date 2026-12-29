@@ -46,4 +46,10 @@ deployment:
     - /bin/cp -f llms.txt $DEPLOYPATH
     # Static assets and images
     - /bin/cp -fR assets $DEPLOYPATH
+    # Glass motion sequence, section motifs, and homepage scripts
+    - /bin/mkdir -p $DEPLOYPATH/assets/img/motion/hero
+    - /bin/cp -fR assets/img/motion/. $DEPLOYPATH/assets/img/motion/
+    - /bin/cp -f assets/js/glass-scene.js $DEPLOYPATH/assets/js/
+    - /bin/cp -f assets/js/home-hv.js $DEPLOYPATH/assets/js/
+    - /bin/cp -f assets/css/home-hv.css $DEPLOYPATH/assets/css/
     - /bin/cp -f Logo-website-white-.webp $DEPLOYPATH
