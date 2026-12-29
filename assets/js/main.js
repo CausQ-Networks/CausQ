@@ -209,15 +209,60 @@ function renderLogos(){
   return `<div class="logo-track">${cells}<div class="logo-dup" aria-hidden="true">${cells}</div></div>`;
 }
 
+async function onApiFormSubmit(e){
+  e.preventDefault();
+  const form = e.currentTarget;
+  if (!form.checkValidity()){ form.reportValidity(); return; }
+  const btn = form.querySelector('button[type=submit]');
+  const original = btn ? btn.innerHTML : '';
+  if (btn){ btn.disabled = true; btn.innerHTML = 'Sending&hellip;'; }
+  const payload = Object.fromEntries(new FormData(form).entries());
+  try {
+    const res = await fetch(API_BASE + form.dataset.endpoint, {
+      method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('bad status');
+    showSuccess(form);
+  } catch (err) {
+    if (location.protocol === 'file:') {
+      // Local preview opened from disk. There is no API. Keep the demo confirmation.
+      console.warn('CausQ API unavailable (file:// preview). Showing local confirmation.', err);
+      showSuccess(form);
+    } else {
+      // Live site: do NOT fake success. Surface a real error so submissions
+      // are never silently dropped.
+      console.error('CausQ form submit failed. Request not delivered.', err);
+      showError(form);
+    }
+  } finally {
+    if (btn){ btn.disabled = false; btn.innerHTML = original; }
+  }
+}
+
 /* ----------------------------------------------------------------- boot */
 document.addEventListener('DOMContentLoaded', () => {
   // inject nav + footer
   const navMount = document.getElementById('nav-mount');
   if (navMount) navMount.innerHTML = renderNav();
   const footMount = document.getElementById('footer-mount');
-  if (footMount) footMount.innerHTML = renderFooter();
+  const mountFooter = () => {
+    if (!footMount || footMount.dataset.ready) return;
+    footMount.dataset.ready = '1';
+    footMount.innerHTML = renderFooter();
+    footMount.querySelectorAll('form[data-endpoint]').forEach(form => {
+      if (form.dataset.wired) return;
+      form.dataset.wired = '1';
+      form.addEventListener('submit', onApiFormSubmit);
+    });
+  };
+  if (document.body.classList.contains('home-hv')) {
+    if ('requestIdleCallback' in window) requestIdleCallback(mountFooter, { timeout: 1600 });
+    else setTimeout(mountFooter, 400);
+  } else if (footMount) {
+    footMount.innerHTML = renderFooter();
+  }
   const logoMount = document.getElementById('logo-mount');
-  if (logoMount) logoMount.innerHTML = renderLogos();
+  if (logoMount && !logoMount.hidden) logoMount.innerHTML = renderLogos();
 
   // nav scroll state
   const nav = document.getElementById('nav');
@@ -275,34 +320,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // forms -> Rust API (POST JSON). Falls back to a success state offline.
   document.querySelectorAll('form[data-endpoint]').forEach(form => {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!form.checkValidity()){ form.reportValidity(); return; }
-      const btn = form.querySelector('button[type=submit]');
-      const original = btn ? btn.innerHTML : '';
-      if (btn){ btn.disabled = true; btn.innerHTML = 'Sending&hellip;'; }
-      const payload = Object.fromEntries(new FormData(form).entries());
-      try {
-        const res = await fetch(API_BASE + form.dataset.endpoint, {
-          method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error('bad status');
-        showSuccess(form);
-      } catch (err) {
-        if (location.protocol === 'file:') {
-          // Local preview opened from disk — there is no API. Keep the demo confirmation.
-          console.warn('CausQ API unavailable (file:// preview) — showing local confirmation.', err);
-          showSuccess(form);
-        } else {
-          // Live site: do NOT fake success. Surface a real error so submissions
-          // are never silently dropped.
-          console.error('CausQ form submit failed — request not delivered.', err);
-          showError(form);
-        }
-      } finally {
-        if (btn){ btn.disabled = false; btn.innerHTML = original; }
-      }
-    });
+    if (form.dataset.wired) return;
+    form.dataset.wired = '1';
+    form.addEventListener('submit', onApiFormSubmit);
   });
 
   // ---- favicon (the Q mark)

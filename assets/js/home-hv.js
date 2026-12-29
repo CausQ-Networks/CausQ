@@ -65,10 +65,30 @@
       var link = document.getElementById('workLink');
       if (title) title.textContent = data.title;
       if (copy) copy.textContent = data.copy;
-      if (img){ img.src = data.img; img.alt = data.alt; }
+      if (img){ img.removeAttribute('data-src'); img.src = data.img; img.alt = data.alt; }
       if (link){ link.setAttribute('href', data.href); link.innerHTML = data.link + ' <span class="arr">&rarr;</span>'; }
     });
   });
+
+  function hydrateImage(img){
+    var src = img.getAttribute('data-src');
+    if (!src) return;
+    img.src = src;
+    img.removeAttribute('data-src');
+  }
+  var pending = document.querySelectorAll('img[data-src]');
+  if ('IntersectionObserver' in window) {
+    var imgIO = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (!entry.isIntersecting) return;
+        hydrateImage(entry.target);
+        imgIO.unobserve(entry.target);
+      });
+    }, { rootMargin: '240px 0px' });
+    pending.forEach(function(img){ imgIO.observe(img); });
+  } else {
+    pending.forEach(hydrateImage);
+  }
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var reveals = document.querySelectorAll('.hv-reveal');

@@ -1,5 +1,6 @@
 /* CausQ glass motion: iridescent field plus a pre-rendered ice-blue glass sequence.
-   Frames are original CausQ renders. Playback is scroll-linked, with a short idle loop. */
+   Frames are original CausQ renders. Playback is scroll-linked, with a short idle loop.
+   The poster is the LCP image. Idle frames load after first paint. The rest wait for scroll. */
 (function(){
   'use strict';
 
@@ -10,21 +11,27 @@
   var hero = document.getElementById('hero');
   var poster = document.querySelector('.hv-glass-poster');
   var frames = new Array(COUNT + 1);
-  var loaded = 0;
+  var mobileFrames = window.innerWidth < 820;
 
   function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
   function smooth(t){ t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
   function lerp(a, b, t){ return a + (b - a) * t; }
 
   function frameSrc(i){
-    return 'assets/img/motion/hero/' + String(i).padStart(4, '0') + '.webp';
+    var dir = mobileFrames ? 'assets/img/motion/hero-sm/' : 'assets/img/motion/hero/';
+    return dir + String(i).padStart(4, '0') + '.webp';
   }
 
+  var progressScroll = -1;
+  var progressValue = 0;
   function heroProgress(){
     if (!hero) return 0;
+    if (window.scrollY === progressScroll) return progressValue;
+    progressScroll = window.scrollY;
     var total = Math.max(1, hero.offsetHeight - window.innerHeight);
     var top = -hero.getBoundingClientRect().top;
-    return clamp(top / total, 0, 1);
+    progressValue = clamp(top / total, 0, 1);
+    return progressValue;
   }
 
   /* Map sticky-hero scroll onto the baked stages so the assembly reads like Hevn:
@@ -50,17 +57,77 @@
   }
 
   var loading = {};
+  var queue = [];
+  var inflight = 0;
+  var MAX_INFLIGHT = 1;
+  var decodeWorker = null;
+  try {
+    var workerSrc = 'onmessage=function(e){var i=e.data.i,src=e.data.src;fetch(src).then(function(r){return r.blob();}).then(function(b){return createImageBitmap(b);}).then(function(bmp){postMessage({i:i,bmp:bmp},[bmp]);}).catch(function(){postMessage({i:i,error:true});});};';
+    decodeWorker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+  } catch (err) {
+    decodeWorker = null;
+  }
+
   function loadFrame(i){
     if (frames[i] || loading[i] || i < 1 || i > COUNT) return;
     loading[i] = true;
+    queue.push(i);
+    drain();
+  }
+
+  function drain(){
+    while (inflight < MAX_INFLIGHT && queue.length) {
+      inflight += 1;
+      decodeFrame(queue.shift());
+    }
+  }
+
+  function decodeFrame(i){
+    var src = frameSrc(i);
+    function finish(frame){
+      frames[i] = frame;
+      inflight -= 1;
+      setTimeout(drain, 0);
+    }
+    function fail(){
+      loading[i] = false;
+      inflight -= 1;
+      setTimeout(drain, 0);
+    }
+    if (decodeWorker) {
+      var onMsg = function(ev){
+        if (!ev.data || ev.data.i !== i) return;
+        decodeWorker.removeEventListener('message', onMsg);
+        if (ev.data.bmp) finish(ev.data.bmp);
+        else {
+          var img = new Image();
+          img.decoding = 'async';
+          img.onload = function(){ finish(img); };
+          img.onerror = fail;
+          img.src = src;
+        }
+      };
+      decodeWorker.addEventListener('message', onMsg);
+      decodeWorker.postMessage({ i: i, src: new URL(src, document.baseURI).href });
+      return;
+    }
+    if (window.createImageBitmap && window.fetch) {
+      fetch(src).then(function(res){ return res.blob(); }).then(function(blob){
+        return createImageBitmap(blob);
+      }).then(finish).catch(function(){
+        var img = new Image();
+        img.decoding = 'async';
+        img.onload = function(){ finish(img); };
+        img.onerror = fail;
+        img.src = src;
+      });
+      return;
+    }
     var img = new Image();
     img.decoding = 'async';
-    img.onload = function(){
-      frames[i] = img;
-      loaded += 1;
-    };
-    img.onerror = function(){ loading[i] = false; };
-    img.src = frameSrc(i);
+    img.onload = function(){ finish(img); };
+    img.onerror = fail;
+    img.src = src;
   }
 
   function fitBox(img, w, h){
@@ -139,6 +206,17 @@
     blob(w * 0.50, h * 0.40, span * 0.36, 'rgba(255, 255, 255, 0.28)');
   }
 
+  function afterFirstPaint(fn){
+    requestAnimationFrame(function(){
+      requestAnimationFrame(fn);
+    });
+  }
+
+  function whenIdle(fn, timeout){
+    if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: timeout || 900 });
+    else setTimeout(fn, 160);
+  }
+
   function initHero(){
     if (!heroCanvas) return;
     if (reduce) {
@@ -151,13 +229,25 @@
       return;
     }
 
-    var dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 820 ? 1.25 : 1.6);
+    var dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 820 ? 1.15 : 1.35);
     var lead = hero ? hero.querySelector('.hv-hero-lead') : null;
     var stats = hero ? hero.querySelector('.hv-stats') : null;
     var running = true;
     var visible = true;
-    var t0 = performance.now();
+    var started = false;
+    var looping = false;
+    var t0 = 0;
     var first = true;
+    var lastLead = '';
+    var lastStats = '';
+    var lastIndex = -1;
+    var lastP = -1;
+    var lastEase = '';
+    var iris = document.createElement('canvas');
+    var irisCtx = iris.getContext('2d', { alpha: false });
+    var irisStamp = -1;
+    var irisScroll = -1;
+    var restPrefetch = false;
 
     function resize(){
       var w = heroCanvas.clientWidth || window.innerWidth;
@@ -165,58 +255,135 @@
       heroCanvas.width = Math.round(w * dpr);
       heroCanvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      irisStamp = -1;
+      lastIndex = -1;
+      progressScroll = -1;
     }
-    resize();
     window.addEventListener('resize', resize);
 
     if ('IntersectionObserver' in window && hero) {
       new IntersectionObserver(function(entries){
         visible = !!(entries[0] && entries[0].isIntersecting);
+        if (visible && started) startLoop();
       }, { threshold: 0.02 }).observe(hero);
     }
     document.addEventListener('visibilitychange', function(){
       running = !document.hidden;
+      if (running && visible && started) startLoop();
     });
 
-    loadFrame(1);
-    var next = 2;
-    function pump(){
-      var budget = next <= IDLE ? 2 : 1;
-      while (budget-- && next <= COUNT) loadFrame(next++);
-      if (next <= COUNT) setTimeout(pump, next <= IDLE ? 36 : 64);
+    function drawCachedIris(w, h, t, scroll){
+      var stamp = Math.floor(t * 12);
+      if (!irisCtx) {
+        paintIris(ctx, w, h, t, scroll);
+        return;
+      }
+      if (stamp !== irisStamp || Math.abs(scroll - irisScroll) > 0.01 || iris.width !== Math.round(w * 0.5)) {
+        var iw = Math.max(1, Math.round(w * 0.5));
+        var ih = Math.max(1, Math.round(h * 0.5));
+        if (iris.width !== iw || iris.height !== ih) {
+          iris.width = iw;
+          iris.height = ih;
+        }
+        paintIris(irisCtx, iw, ih, t, scroll);
+        irisStamp = stamp;
+        irisScroll = scroll;
+      }
+      ctx.drawImage(iris, 0, 0, w, h);
     }
-    if ('requestIdleCallback' in window) requestIdleCallback(pump, { timeout: 600 });
-    else setTimeout(pump, 120);
+
+    function loadIdleFrames(){
+      for (var i = 1; i <= IDLE; i++) loadFrame(i);
+    }
+
+    function loadRest(){
+      if (restPrefetch) return;
+      restPrefetch = true;
+      MAX_INFLIGHT = 4;
+      for (var i = IDLE + 1; i <= COUNT; i++) loadFrame(i);
+    }
+
+    function startSequence(){
+      if (started) return;
+      started = true;
+      resize();
+      t0 = performance.now();
+      loadIdleFrames();
+      window.addEventListener('scroll', function onScroll(){
+        if (heroProgress() > 0.01) {
+          loadRest();
+          window.removeEventListener('scroll', onScroll);
+        }
+      }, { passive: true });
+      startLoop();
+    }
+
+    function startLoop(){
+      if (looping || !started) return;
+      looping = true;
+      scheduleNext();
+    }
+
+    function scheduleNext(){
+      if (!running || !visible || !started) {
+        looping = false;
+        return;
+      }
+      if (heroProgress() > 0.01) requestAnimationFrame(frame);
+      else setTimeout(function(){ frame(performance.now()); }, 80);
+    }
 
     function frame(now){
-      requestAnimationFrame(frame);
-      if (!running || !visible) return;
+      if (!running || !visible) {
+        looping = false;
+        return;
+      }
       var t = (now - t0) / 1000;
       var p = heroProgress();
       var ease = smooth(p);
       var w = heroCanvas.clientWidth || window.innerWidth;
       var h = heroCanvas.clientHeight || window.innerHeight;
-      var index = frameForProgress(p, now, t0);
-
-      paintIris(ctx, w, h, t, ease);
+      var index = Math.round(frameForProgress(p, now, t0));
       var img = nearest(index);
-      if (img) {
-        if (w < 820) drawMobileHero(ctx, img, w, h, p);
-        else drawHero(ctx, img, w, h);
+      var irisDue = Math.floor(t * 12) !== irisStamp;
+      var frameDue = index !== lastIndex || Math.abs(p - lastP) > 0.0008;
+
+      if (p > 0.01) loadRest();
+
+      if (irisDue || frameDue || first) {
+        drawCachedIris(w, h, t, ease);
+        if (img) {
+          if (w < 820) drawMobileHero(ctx, img, w, h, p);
+          else drawHero(ctx, img, w, h);
+        }
+        lastIndex = index;
+        lastP = p;
       }
 
       if (hero) {
-        hero.style.setProperty('--hero-p', ease.toFixed(4));
+        var easeKey = ease.toFixed(4);
+        if (easeKey !== lastEase) {
+          lastEase = easeKey;
+          hero.style.setProperty('--hero-p', easeKey);
+        }
         if (lead) {
           var fade = 1 - smooth(clamp((p - 0.03) / 0.26, 0, 1));
-          lead.style.opacity = String(fade);
-          lead.style.filter = 'blur(' + ((1 - fade) * 12).toFixed(2) + 'px)';
-          lead.style.transform = 'translateY(' + ((1 - fade) * -18) + 'px)';
+          var leadKey = fade.toFixed(3);
+          if (leadKey !== lastLead && (fade < 0.999 || lastLead)) {
+            lastLead = leadKey;
+            lead.style.opacity = String(fade);
+            lead.style.filter = 'blur(' + ((1 - fade) * 12).toFixed(2) + 'px)';
+            lead.style.transform = 'translateY(' + ((1 - fade) * -18) + 'px)';
+          }
         }
         if (stats) {
           var statsStart = w < 820 ? 0.14 : 0.52;
           var sf = 1 - smooth(clamp((p - statsStart) / 0.20, 0, 1));
-          stats.style.opacity = String(sf);
+          var statsKey = sf.toFixed(3);
+          if (statsKey !== lastStats) {
+            lastStats = statsKey;
+            stats.style.opacity = String(sf);
+          }
         }
       }
 
@@ -225,8 +392,26 @@
         document.documentElement.classList.add('glass-ready');
         if (poster) poster.setAttribute('hidden', '');
       }
+
+      scheduleNext();
     }
-    requestAnimationFrame(frame);
+
+    afterFirstPaint(function(){
+      var armed = false;
+      function arm(){
+        if (armed) return;
+        armed = true;
+        startSequence();
+      }
+      var timer = setTimeout(arm, 5600);
+      function onEngage(){
+        clearTimeout(timer);
+        arm();
+      }
+      window.addEventListener('scroll', onEngage, { passive: true, once: true });
+      window.addEventListener('pointerdown', onEngage, { passive: true, once: true });
+      window.addEventListener('keydown', onEngage, { once: true });
+    });
   }
 
   function initTrust(){
@@ -246,7 +431,7 @@
 
   function boot(){
     if (reduce) document.documentElement.classList.add('reduce-motion');
-    initTrust();
+    whenIdle(initTrust, 1600);
     initHero();
   }
 
