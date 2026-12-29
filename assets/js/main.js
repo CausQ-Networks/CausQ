@@ -38,6 +38,11 @@ const NAV = [
     { group:'Products &amp; services', items:[
       ['xsiam-xsoar.html',                  'Cortex XSIAM &amp; XSOAR',      'SecOps platform &amp; automation'],
       ['consulting-advisory.html',          'Consulting &amp; Advisory',     'Strategy, surveys, migrations'],
+      ['palo-alto-networks-professional-services.html', 'Palo Alto Networks services', 'Cortex, Prisma Access, Strata'],
+      ['agentic-network-operations.html', 'Agentic network operations', 'AI NOC with guardrails'],
+      ['network-engineer-agents.html', 'Network engineer agents', 'Triage and change validation'],
+      ['splunk-to-xsiam-migration.html', 'Splunk to XSIAM', 'SOC platform migration'],
+      ['cbom-pqc-assessment.html', 'CBOM &amp; PQC assessment', 'Cryptographic discovery'],
       ['consulting-advisory.html#assess',   'Assessments &amp; Site Surveys','See the estate before you touch it'],
       ['consulting-advisory.html#migrate',  'Upgrades &amp; Migrations',     'Move and modernize, no outage'],
     ]},
@@ -48,7 +53,7 @@ const NAV = [
 ];
 
 // pages that should light up the "What we do" parent as active
-const WHAT_WE_DO_PAGES = ['what-we-do.html', 'xsiam-xsoar.html', 'consulting-advisory.html'];
+const WHAT_WE_DO_PAGES = ['what-we-do.html', 'xsiam-xsoar.html', 'consulting-advisory.html', 'palo-alto-networks-professional-services.html', 'agentic-network-operations.html', 'network-engineer-agents.html', 'splunk-to-xsiam-migration.html', 'cbom-pqc-assessment.html'];
 
 function currentPage(){
   const p = location.pathname.split('/').pop();
@@ -114,6 +119,11 @@ function renderFooter(){
           <a href="what-we-do.html#quantum">Quantum-era Security</a>
           <a href="what-we-do.html#cloud">Cloud &amp; Edge</a>
           <a href="xsiam-xsoar.html">Cortex XSIAM &amp; XSOAR</a>
+          <a href="palo-alto-networks-professional-services.html">Palo Alto Networks services</a>
+          <a href="agentic-network-operations.html">Agentic network operations</a>
+          <a href="network-engineer-agents.html">Network engineer agents</a>
+          <a href="splunk-to-xsiam-migration.html">Splunk to XSIAM migration</a>
+          <a href="cbom-pqc-assessment.html">CBOM &amp; PQC assessment</a>
           <a href="consulting-advisory.html">Consulting &amp; Advisory</a>
           <a href="what-we-do.html#specialised">Cybersecurity, SASE &amp; more</a>
         </div>
@@ -127,7 +137,7 @@ function renderFooter(){
         <div class="foot-col">
           <h4>Reach us</h4>
           <a href="mailto:hello@causq.com">hello@causq.com</a>
-          <a href="#">Global, remote-first</a>
+          <span>Global, remote-first</span>
           <a href="contact.html">Book a briefing</a>
         </div>
       </div>

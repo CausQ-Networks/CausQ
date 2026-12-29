@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-9E2P7FB4HZ"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-9E2P7FB4HZ');</script>
+  <title>Splunk to Cortex XSIAM Migration | CausQ</title>
+  <meta name="description" content="Migrate from Splunk to Cortex XSIAM with source mapping, detection parity tests, parallel validation, staged cutover and a documented SOC handover." />
+  <link rel="canonical" href="https://causq.com/splunk-to-xsiam-migration.html" />
+  <meta name="theme-color" content="#0b0b0d" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="CausQ" />
+  <meta property="og:url" content="https://causq.com/splunk-to-xsiam-migration.html" />
+  <meta property="og:title" content="Splunk to Cortex XSIAM Migration | CausQ" />
+  <meta property="og:description" content="Migrate from Splunk to Cortex XSIAM with source mapping, detection parity tests, parallel validation, staged cutover and a documented SOC handover." />
+  <meta property="og:image" content="https://causq.com/assets/img/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://causq.com/#organization","name":"CausQ","url":"https://causq.com/","logo":"https://causq.com/assets/img/causq-word-ink.png","email":"hello@causq.com","description":"Engineer-led AI, network modernization and quantum-era security services for enterprises.","areaServed":"Worldwide"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","name":"Splunk to Cortex XSIAM migration","serviceType":"Splunk to Cortex XSIAM migration and detection validation","url":"https://causq.com/splunk-to-xsiam-migration.html","provider":{"@id":"https://causq.com/#organization"},"areaServed":"Worldwide","description":"Migrate from Splunk to Cortex XSIAM with source mapping, detection parity tests, parallel validation, staged cutover and a documented SOC handover."}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can XSIAM replace every Splunk use case?","acceptedAnswer":{"@type":"Answer","text":"That depends on the use case, data source and retention need. We map each one, validate the target workflow and flag any capability or cost gap before cutover."}},{"@type":"Question","name":"How do you avoid a detection gap?","acceptedAnswer":{"@type":"Answer","text":"We use a parallel run, scenario-based validation, source-by-source acceptance and rollback criteria for each wave."}},{"@type":"Question","name":"Do you migrate XSOAR playbooks too?","acceptedAnswer":{"@type":"Answer","text":"Where playbooks are part of the response workflow, we inventory and redesign them with the target XSIAM and XSOAR architecture."}}]}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800;900&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229" />
+</head>
+<body>
+  <div id="nav-mount"></div>
+  <header class="phero phero-img">
+    <div class="phero-bg"><img src="assets/img/do-hero.jpg" alt="Abstract network paths and connected nodes" /></div>
+    <div class="wrap">
+      <p class="crumbs reveal"><a href="what-we-do.html">What we do</a> / SOC platform migration</p>
+      <span class="kicker reveal">SOC platform migration</span>
+      <h1 class="display h-lg reveal" data-delay="1" style="margin-top:18px;max-width:19ch">Splunk to Cortex XSIAM migration</h1>
+      <p class="lead reveal" data-delay="2">Move the SOC without losing the detections and evidence your analysts depend on. We treat migration as a tested operating change, not a data-copy exercise.</p>
+      <a href="contact.html" class="btn btn-signal reveal" data-delay="3" style="margin-top:28px">Talk to an engineer <span class="arr">&rarr;</span></a>
+    </div>
+    <span class="phero-scroll"></span>
+  </header>
+  <main>
+    <section class="section"><div class="wrap"><div class="prose">
+      <p class="lede">A Splunk to Cortex XSIAM migration maps existing data, searches, alerts and workflows to a new detection and response architecture. It requires deliberate choices about retention, parser behavior, coverage and cutover.</p>
+        <h2>Start with the use cases</h2>
+        <p>We inventory data sources, collection paths, field mappings, correlation searches, dashboards, retention requirements and response workflows. Each use case gets an owner, priority and target design in XSIAM.</p>
+        <p>Some content translates directly; other content should be redesigned around native analytics or XQL. The goal is equivalent operational coverage, not a line-by-line copy.</p>
+        <h2>Build and test the new pipeline</h2>
+        <p>We configure ingestion, parsing and datasets, then validate field quality and event completeness. Detections and response playbooks are tested against known scenarios, including noisy and missing data.</p>
+        <p>A parallel run compares alert behavior and analyst workflow before each source or use case moves. Gaps become tracked acceptance items rather than surprises after cutover.</p>
+        <h2>Cut over in waves</h2>
+        <p>We sequence low-risk sources first and define rollback for each wave. Analysts get runbooks, training and a clear view of what changes in triage, investigation and response. Hypercare covers parsing, detection tuning and automation after launch.</p>
+    </div></div></section>
+    <section class="section warm"><div class="wrap"><div class="prose">
+      <span class="kicker">How we deliver</span>
+      <h2>From estate map to handover</h2>
+      <ol>
+          <li><strong>Inventory.</strong> Map sources, searches, alerts, workflows, owners and retention obligations.</li>
+          <li><strong>Design.</strong> Set XSIAM data and detection architecture, acceptance criteria and migration waves.</li>
+          <li><strong>Parallel run.</strong> Test pipelines and detections against real scenarios before cutover.</li>
+          <li><strong>Cut over.</strong> Move in controlled waves, monitor gaps and hand over runbooks and ownership.</li>
+      </ol>
+      <p>Each phase ends with a reviewable artefact and an explicit owner. We document the decisions, test the change, and hand the operating model to your team.</p>
+    </div></div></section>
+    <section class="section" id="faq"><div class="wrap">
+      <div class="split-head"><div><span class="kicker">Practical answers</span><h2 class="display h-md" style="margin-top:16px">Frequently asked questions</h2></div></div>
+      <div class="faq">
+        <details><summary><span class="q">Can XSIAM replace every Splunk use case?</span><span class="qm" aria-hidden="true"></span></summary><div class="ans"><p>That depends on the use case, data source and retention need. We map each one, validate the target workflow and flag any capability or cost gap before cutover.</p></div></details>
+        <details><summary><span class="q">How do you avoid a detection gap?</span><span class="qm" aria-hidden="true"></span></summary><div class="ans"><p>We use a parallel run, scenario-based validation, source-by-source acceptance and rollback criteria for each wave.</p></div></details>
+        <details><summary><span class="q">Do you migrate XSOAR playbooks too?</span><span class="qm" aria-hidden="true"></span></summary><div class="ans"><p>Where playbooks are part of the response workflow, we inventory and redesign them with the target XSIAM and XSOAR architecture.</p></div></details>
+      </div>
+    </div></section>
+    <section class="section warm"><div class="wrap">
+      <div class="split-head"><div><span class="kicker">Connected work</span><h2 class="display h-md" style="margin-top:16px">Go deeper</h2></div></div>
+      <div class="pillars">
+        <a class="pillar" href="xsiam-xsoar.html"><div class="pillar-body"><h3 class="display h-sm">Cortex XSIAM vs XSOAR</h3><p>Compare their roles in the target SOC.</p><span class="tlink">Explore <span class="arr">&rarr;</span></span></div></a>
+        <a class="pillar" href="palo-alto-networks-professional-services.html"><div class="pillar-body"><h3 class="display h-sm">Palo Alto Networks services</h3><p>See the wider deployment and migration offer.</p><span class="tlink">Explore <span class="arr">&rarr;</span></span></div></a>
+        <a class="pillar" href="contact.html"><div class="pillar-body"><h3 class="display h-sm">Scope a migration</h3><p>Discuss your current Splunk estate and target outcomes.</p><span class="tlink">Explore <span class="arr">&rarr;</span></span></div></a>
+      </div>
+    </div></section>
+    <section class="section night cta-band"><div class="wrap"><div style="max-width:760px">
+      <h2 class="display h-lg on-night reveal">Make the next change deliberate.</h2>
+      <p class="lead reveal" style="margin-top:22px">Bring us the current estate, the constraint and the outcome you need. We will scope the engineering work together.</p>
+      <a href="contact.html" class="btn btn-signal reveal" style="margin-top:30px">Book a briefing <span class="arr">&rarr;</span></a>
+    </div></div></section>
+  </main>
+  <div id="footer-mount"></div>
+  <script src="assets/js/main.js?v=20261229"></script>
+</body>
+</html>
