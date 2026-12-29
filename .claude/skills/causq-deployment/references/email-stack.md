@@ -57,8 +57,8 @@ separate product with its own API token.
 | ML automation — Briefing Request — Instant Confirmation (DRAFT/OFF) | `189100190564615612` |
 | MailerSend | sign in with the MailerLite login; sender domain `causq.com` (verify SPF/DKIM/Return-Path) |
 | Cloudflare zone | `causq.com` (DNS, CDN proxy, Turnstile, inbound email forwarding) |
-| cPanel / host | Namecheap, user `faazcvhi`, deploy path `/home/faazcvhi/causq.com/` |
-| GitHub | `https://github.com/TufaylAhmed/CausQ.git` (branch `main`) |
+| cPanel / host | Namecheap, user `tufadsas`, deploy path `/home/tufadsas/causq.com/` |
+| GitHub | `https://github.com/CausQ-Networks/CausQ.git` (branch `main`) |
 
 ### Environment matrix
 

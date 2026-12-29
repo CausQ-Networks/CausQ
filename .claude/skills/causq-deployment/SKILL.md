@@ -29,8 +29,9 @@ the Worker as one deploy. They are **two independent pipelines** — see Archite
 
 ```
                          ┌─────────────────── STATIC SITE ───────────────────┐
-  git push origin main → GitHub (TufaylAhmed/CausQ) → cPanel pulls (.cpanel.yml)
-                         → copies files to /home/faazcvhi/causq.com/  (Namecheap)
+  git push origin main → GitHub (CausQ-Networks/CausQ) → deploy-site.yml over SSH
+                         → cPanel Git pull + .cpanel.yml, or rsync fallback
+                         → copies files to /home/tufadsas/causq.com/  (Namecheap)
                          └────────────────────────────────────────────────────┘
 
                          ┌──────────────────── FORMS WORKER ─────────────────┐
@@ -57,10 +58,11 @@ backend — the Worker is. Don't deploy or reference it for production tasks.
 | Thing | Value |
 |---|---|
 | Domain | `causq.com` (active Cloudflare zone, proxied) |
-| Static host | cPanel on **Namecheap**, user `faazcvhi` |
-| Deploy path | `/home/faazcvhi/causq.com/` |
-| Deploy mechanism | `.cpanel.yml` git deployment — cPanel pulls from GitHub on push |
-| Git remote | `https://github.com/TufaylAhmed/CausQ.git`, branch `main` |
+| Static host | cPanel on **Namecheap**, user `tufadsas` |
+| Deploy path | `/home/tufadsas/causq.com/` |
+| Deploy mechanism | GitHub Action `.github/workflows/deploy-site.yml` on push to `main`. Over SSH it pulls the cPanel Git clone, runs `.cpanel.yml`, and falls back to rsync of those same paths if no cPanel repo exists. |
+| Git remote | `https://github.com/CausQ-Networks/CausQ.git`, branch `main` |
+| SSH secrets | `SSH_HOST`, `SSH_PORT` (usually 21098), `SSH_USER`, `SSH_KEY` |
 | Worker name | `causq-forms` (entry `worker/src/worker.js`) |
 | Worker route | `causq.com/api/*`, zone `causq.com` |
 | Worker deploy | `cd worker && wrangler deploy` (direct to Cloudflare; **does not** go through GitHub/cPanel) |
@@ -95,14 +97,20 @@ Pick the pipeline that matches the change. Front-end/page/CSS edits → **static
 Form logic, email copy, env, or secrets → **Worker**. Many tasks touch only one.
 
 ### Deploy the static site
-The frontend ships through git. Commit and push to `main`; cPanel pulls and runs the
-`.cpanel.yml` copy tasks automatically.
+The frontend ships through git. Commit and push to `main`. The **Deploy site**
+Action SSHs to the Namecheap host, pulls `main` in the cPanel Git repository,
+runs `.cpanel.yml`, and checks the origin homepage for the current design.
+Pushes that only touch `portal/`, `worker/`, or `backend/` do not start this
+workflow. Use **Actions → Deploy site → Run workflow** to deploy by hand.
 ```bash
 git add -A && git commit -m "…"
-git push origin main          # cPanel deploys from here
+git push origin main          # deploy-site.yml ships the static site
 ```
-If cPanel auto-deploy isn't firing, trigger it from cPanel → **Git Version Control →
-Manage → Pull or Deploy**. Verify with a hard refresh of the changed page on causq.com.
+If the Action fails, read its log first. A missing cPanel Git clone falls back
+to rsync of the `.cpanel.yml` paths and does not delete server-only files such
+as `.htaccess`, `.well-known`, or `cgi-bin`. Cloudflare blocks GitHub runners,
+so the smoke check hits the origin with `curl --resolve`. Verify the live page
+with a hard refresh after the Action succeeds.
 
 ### Add or rename a page — DON'T FORGET `.cpanel.yml`
 `.cpanel.yml` copies an **explicit list** of HTML files. A new page that isn't listed

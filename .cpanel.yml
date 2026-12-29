@@ -32,6 +32,9 @@ deployment:
     - /bin/cp -f article-nis2-dora.html $DEPLOYPATH
     - /bin/cp -f article-three-programs.html $DEPLOYPATH
     - /bin/cp -f article-zero-trust.html $DEPLOYPATH
+    # Unlisted pitch pages
+    - /bin/cp -f pitch.html $DEPLOYPATH
+    - /bin/cp -f pitch-deck.html $DEPLOYPATH
     # Landing pages in subdirectories
     - /bin/mkdir -p $DEPLOYPATH/design
     - /bin/cp -f design/index.html $DEPLOYPATH/design/
