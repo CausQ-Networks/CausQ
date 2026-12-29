@@ -12,36 +12,38 @@
 
     gtag('config', 'G-9E2P7FB4HZ');
   </script>
-  <title>Building a cryptographic bill of materials | CausQ</title>
-  <meta name="description" content="You can't migrate what you can't see. A field guide to cryptographic discovery and building a CBOM at enterprise scale." />
+  <title>What Is a CBOM? Cryptographic Inventory Guide | CausQ</title>
+  <meta name="description" content="Learn what a cryptographic bill of materials contains, how CBOM differs from SBOM and QBOM, and how discovery informs post-quantum migration planning." />
   <link rel="canonical" href="https://causq.com/article-cbom.html" />
   <meta name="theme-color" content="#0b0b0d" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="Building a cryptographic bill of materials" />
-  <meta property="og:description" content="You can't migrate what you can't see. A field guide to cryptographic discovery and building a CBOM at enterprise scale." />
+  <meta property="og:title" content="What is a CBOM? A practical guide" />
+  <meta property="og:description" content="Learn what a cryptographic bill of materials contains, how CBOM differs from SBOM and QBOM, and how discovery informs post-quantum migration planning." />
   <meta property="og:image" content="https://causq.com/assets/img/think-5.jpg" />
   <meta property="og:url" content="https://causq.com/article-cbom.html" />
   <meta property="og:site_name" content="CausQ" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Building a cryptographic bill of materials" />
+  <meta name="twitter:title" content="What is a CBOM? A practical guide" />
   <meta name="twitter:image" content="https://causq.com/assets/img/think-5.jpg" />
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"Article","headline":"Building a cryptographic bill of materials","description":"You can't migrate what you can't see. A field guide to cryptographic discovery and building a CBOM at enterprise scale.","image":"https://causq.com/assets/img/think-5.jpg","url":"https://causq.com/article-cbom.html","mainEntityOfPage":"https://causq.com/article-cbom.html","author":{"@type":"Organization","name":"CausQ"},"publisher":{"@type":"Organization","name":"CausQ","logo":{"@type":"ImageObject","url":"https://causq.com/assets/img/causq-word-ink.png"}}}
+  {"@context":"https://schema.org","@type":"Article","headline":"What is a CBOM? A cryptographic bill of materials","description":"Learn what a cryptographic bill of materials contains, how CBOM differs from SBOM and QBOM, and how discovery informs post-quantum migration planning.","image":"https://causq.com/assets/img/think-5.jpg","url":"https://causq.com/article-cbom.html","mainEntityOfPage":"https://causq.com/article-cbom.html","author":{"@type":"Organization","name":"CausQ Engineering"},"datePublished":"2026-05-31","dateModified":"2026-12-29","publisher":{"@type":"Organization","name":"CausQ","logo":{"@type":"ImageObject","url":"https://causq.com/assets/img/causq-word-ink.png"}}}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800;900&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/styles.css?v=20260706a" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://causq.com/#organization","name":"CausQ","url":"https://causq.com/","logo":"https://causq.com/assets/img/causq-word-ink.png","email":"hello@causq.com","description":"Engineer-led AI, network modernization and quantum-era security services for enterprises.","areaServed":"Worldwide"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is a CBOM required before post-quantum migration?","acceptedAnswer":{"@type":"Answer","text":"You can pilot a known critical system before the inventory is complete. A CBOM makes the wider migration tractable by showing dependencies and gaps that would otherwise be missed."}},{"@type":"Question","name":"Can an SBOM replace a CBOM?","acceptedAnswer":{"@type":"Answer","text":"No. An SBOM identifies software components. A CBOM describes cryptographic assets and their use. Linking both is more useful than treating either as a complete picture."}},{"@type":"Question","name":"What should a CBOM assessment deliver?","acceptedAnswer":{"@type":"Answer","text":"A scoped inventory with provenance and ownership, a view of quantum-vulnerable uses, prioritized migration candidates and a process to keep the data current."}}]}</script>
 </head>
 <body>
   <div id="nav-mount"></div>
 
   <header class="phero phero-img">
-    <div class="phero-bg"><img loading="lazy" decoding="async" src="assets/img/think-5.jpg" alt=""></div>
+    <div class="phero-bg"><img loading="lazy" decoding="async" src="assets/img/think-5.jpg" alt="Abstract visualization of cryptographic connections"></div>
     <div class="wrap">
       <p class="crumbs reveal"><a href="what-we-think.html">What we think</a> / Quantum</p>
-      <div class="article-meta reveal" data-delay="1" style="margin-bottom:22px"><span class="cat">Quantum</span><span>9 min read</span></div>
-      <h1 class="display h-lg reveal" data-delay="1" style="max-width:20ch">Building a cryptographic bill of materials, the practical way.</h1>
+      <div class="article-meta reveal" data-delay="1" style="margin-bottom:22px"><span class="cat">Quantum</span><span>By CausQ Engineering</span><span>Published <time datetime="2026-05-31">31 May 2026</time></span><span>Updated <time datetime="2026-12-29">29 Dec 2026</time></span></div>
+      <h1 class="display h-lg reveal" data-delay="1" style="max-width:20ch">What is a CBOM? A practical cryptographic inventory guide.</h1>
       <p class="lead reveal" data-delay="2">Every post-quantum plan begins with the same unglamorous step: finding out
         where your cryptography actually lives. Almost no one knows.</p>
     </div>
@@ -51,44 +53,69 @@
   <article class="section">
     <div class="wrap">
       <div class="prose">
-        <p class="lede">A <strong>cryptographic bill of materials</strong>, a CBOM, is a living inventory of
-          every algorithm, key, certificate, protocol and library your organisation relies on, and the data each one
-          protects. It is the map you need before you can migrate anything. It is also the artefact most enterprises
-          discover they&rsquo;ve never had.</p>
+        <p class="lede"><strong>A cryptographic bill of materials (CBOM)</strong> is an inventory of the algorithms, certificates, protocols, keys and other cryptographic assets used by a system, plus the relationships that show where and why they are used. It gives a post-quantum migration team a map of dependencies rather than a list of products.</p>
+        <p>A useful CBOM records the asset, implementation, system owner, discovery source, usage, data sensitivity and expected lifetime. Keep uncertainty visible: an observed TLS negotiation and a supplier statement do not provide the same level of evidence.</p>
 
-        <h2>Why you can&rsquo;t skip it</h2>
-        <p>Post-quantum migration, certificate hygiene, incident response, regulatory attestation, all of them
-          assume you know where cryptography is used. Without a CBOM, &ldquo;migrate to PQC&rdquo; is a wish, not a plan,
-          because you can&rsquo;t scope, sequence or prove it. The hidden, hard-coded, vendor-buried cryptography is exactly
-          the cryptography that will bite you.</p>
+        <h2>CBOM vs SBOM vs QBOM</h2>
+        <div class="seo-table-wrap"><table class="seo-table"><thead><tr><th scope="col">Inventory</th><th scope="col">Primary question</th><th scope="col">Typical contents</th></tr></thead><tbody>
+          <tr><th scope="row">SBOM</th><td>What software components are present?</td><td>Packages, versions, suppliers and software dependencies.</td></tr>
+          <tr><th scope="row">CBOM</th><td>What cryptography is implemented or used?</td><td>Algorithms, protocols, certificates, keys and their dependencies.</td></tr>
+          <tr><th scope="row">QBOM</th><td>Which quantum-relevant dependencies need attention?</td><td>A planning view of quantum exposure, often assembled from CBOM, asset and data-lifetime evidence. The term is less standardized than SBOM or CBOM.</td></tr>
+        </tbody></table></div>
+        <p>An SBOM can tell you that an application contains a crypto library; it does not prove which algorithm is negotiated or used in production. Link the inventories so a library upgrade, certificate replacement or protocol change can be traced to the affected service.</p>
 
-        <blockquote><p>The most dangerous algorithm in your estate is the one you forgot you were running.</p></blockquote>
+        <h2>What a CycloneDX CBOM looks like</h2>
+        <p>CycloneDX supports cryptographic assets as components. This small illustrative JSON document shows the shape of an algorithm entry; a real CBOM also needs ownership, context and dependency relationships for migration planning. Validate generated documents against the schema version you exchange.</p>
+        <pre class="seo-code"><code>{
+  &quot;bomFormat&quot;: &quot;CycloneDX&quot;,
+  &quot;specVersion&quot;: &quot;1.6&quot;,
+  &quot;version&quot;: 1,
+  &quot;components&quot;: [{
+    &quot;type&quot;: &quot;cryptographic-asset&quot;,
+    &quot;name&quot;: &quot;RSA-PKCS1-2048&quot;,
+    &quot;bom-ref&quot;: &quot;crypto/algorithm/rsa-2048&quot;,
+    &quot;cryptoProperties&quot;: {
+      &quot;assetType&quot;: &quot;algorithm&quot;,
+      &quot;algorithmProperties&quot;: {
+        &quot;algorithmFamily&quot;: &quot;RSASSA-PKCS1&quot;,
+        &quot;primitive&quot;: &quot;signature&quot;,
+        &quot;cryptoFunctions&quot;: [&quot;sign&quot;, &quot;verify&quot;]
+      }
+    }
+  }]
+}</code></pre>
+        <p>See the <a href="https://github.com/CycloneDX/bom-examples/tree/master/CBOM" target="_blank" rel="noopener">CycloneDX CBOM examples</a> for richer algorithm, certificate and protocol records.</p>
 
-        <h2>A practical way to build one</h2>
+        <h2>How to discover cryptography</h2>
         <ol>
-          <li><strong>Pick the lenses, not the boil-the-ocean.</strong> Inventory from several angles, network
-            (what&rsquo;s negotiated on the wire), code and dependencies (libraries and calls), certificates and key
-            stores, and vendor attestations, rather than chasing a single perfect source.</li>
-          <li><strong>Automate discovery.</strong> Use traffic analysis, dependency scanning and certificate inventory
-            tooling to find the bulk; reserve humans for the long tail and the judgement calls.</li>
-          <li><strong>Capture context, not just crypto.</strong> For each finding, record what data it protects and how
-            long that data stays sensitive. That&rsquo;s what turns a list into a priority order.</li>
-          <li><strong>Make it live.</strong> A CBOM that&rsquo;s a one-time PDF is obsolete the next deploy. Wire it into
-            CI/CD and asset management so it updates itself.</li>
+          <li><strong>Start with critical systems.</strong> Prioritize long-lived sensitive data, identity, software signing and infrastructure with slow replacement cycles.</li>
+          <li><strong>Use several lenses.</strong> Combine code and dependency analysis, certificate and key stores, traffic or protocol observation, configuration review and vendor attestations.</li>
+          <li><strong>Reconcile findings.</strong> Distinguish a library that is installed from an algorithm that is actually invoked. Record the evidence and confidence for each finding.</li>
+          <li><strong>Attach business context.</strong> Map each use to an owner, application, data lifetime, change window and external dependency.</li>
+          <li><strong>Refresh continuously.</strong> Connect discovery to software delivery, asset management and certificate lifecycle processes. Review exceptions after material changes.</li>
+        </ol>
+        <p>No single scanner sees every appliance, third-party service and embedded library. Tooling should produce evidence for review, not an unqualified claim of complete coverage.</p>
+
+        <h2>From inventory to NIST-aligned PQC migration</h2>
+        <ol>
+          <li><strong>Rank exposure.</strong> Separate quantum-vulnerable public-key uses from symmetric cryptography, then prioritize systems protecting data that must remain confidential for years.</li>
+          <li><strong>Choose pilot paths.</strong> Identify protocols, libraries and vendors that can support standards-based alternatives. NIST has finalized <a href="https://csrc.nist.gov/Projects/post-quantum-cryptography/post-quantum-cryptography-standardization" target="_blank" rel="noopener">FIPS 203, 204 and 205</a> for key establishment and digital signatures.</li>
+          <li><strong>Test interoperability.</strong> Verify performance, certificate and key lifecycle, fallback behavior and downstream compatibility in a controlled environment.</li>
+          <li><strong>Migrate in waves.</strong> Update applications and infrastructure with rollback, monitoring and evidence that the intended algorithms are in use.</li>
+          <li><strong>Keep the CBOM live.</strong> Re-scan after releases and vendor changes so the roadmap reflects the running estate. NIST's <a href="https://www.nist.gov/news-events/news/2026/10/nist-report-provides-guidelines-transition-post-quantum-cryptography" target="_blank" rel="noopener">transition guidance</a> can inform sequencing.</li>
         </ol>
 
-        <div class="callout"><p>Aim for &ldquo;good and current&rdquo; over &ldquo;perfect and stale.&rdquo; A 90%-complete
-          CBOM that refreshes automatically beats a 100% snapshot that&rsquo;s wrong within a month.</p></div>
-
-        <h2>What it unlocks</h2>
-        <p>Once the CBOM exists, the hard questions become answerable: which systems hold our longest-lived secrets?
-          where are we still using deprecated algorithms? if a library breaks tomorrow, what&rsquo;s exposed? It becomes
-          the backbone of crypto-agility, the foundation that lets you change cryptography as routine
-          maintenance instead of a fire drill. Start it now; it&rsquo;s the cheapest, highest-leverage move in the whole
-          quantum-readiness journey.</p>
+        <h2>Frequently asked questions</h2>
+        <h3>Is a CBOM required before post-quantum migration?</h3>
+        <p>You can pilot a known critical system before the inventory is complete. A CBOM makes the wider migration tractable by showing dependencies and gaps that would otherwise be missed.</p>
+        <h3>Can an SBOM replace a CBOM?</h3>
+        <p>No. An SBOM identifies software components. A CBOM describes cryptographic assets and their use. Linking both is more useful than treating either as a complete picture.</p>
+        <h3>What should a CBOM assessment deliver?</h3>
+        <p>A scoped inventory with provenance and ownership, a view of quantum-vulnerable uses, prioritized migration candidates and a process to keep the data current.</p>
+        <div class="callout"><p>Ready to turn discovery into a plan? <a href="cbom-pqc-assessment.html">Explore a CausQ CBOM assessment and PQC migration roadmap &rarr;</a></p></div>
       </div>
       <div class="article-byline"><div class="av">CQ</div>
-        <div class="who"><b>CausQ Security Practice</b><span>Quantum-era Security &middot; Global</span></div></div>
+        <div class="who"><b>CausQ Engineering</b><span>Quantum-era Security &middot; Global</span></div></div>
     </div>
   </article>
 
@@ -97,15 +124,15 @@
       <div class="split-head"><h2 class="display h-md reveal">Keep reading</h2>
         <p class="lead reveal" data-delay="1"><a href="what-we-think.html" class="tlink" style="font-size:1rem">All thinking <span class="arr">&rarr;</span></a></p></div>
       <div class="insights">
-        <article class="insight reveal"><figure class="media"><img loading="lazy" decoding="async" src="assets/img/think-feature.jpg" alt=""></figure>
+        <article class="insight reveal"><figure class="media"><img loading="lazy" decoding="async" src="assets/img/think-feature.jpg" alt="Technology infrastructure representing encrypted data"></figure>
           <div class="insight-body"><div class="meta"><span class="cat">Quantum</span><span>10 min</span></div>
           <h3>Harvest now, decrypt later: the breach you won&rsquo;t see for a decade.</h3>
           <a href="article-harvest-now-decrypt-later.html" class="tlink">Read <span class="arr">&rarr;</span></a></div></article>
-        <article class="insight reveal" data-delay="1"><figure class="media"><img loading="lazy" decoding="async" src="assets/img/think-6.jpg" alt=""></figure>
+        <article class="insight reveal" data-delay="1"><figure class="media"><img loading="lazy" decoding="async" src="assets/img/think-6.jpg" alt="Enterprise security infrastructure"></figure>
           <div class="insight-body"><div class="meta"><span class="cat">Compliance</span><span>4 min</span></div>
           <h3>NIS2, DORA and the year compliance got real.</h3>
           <a href="article-nis2-dora.html" class="tlink">Read <span class="arr">&rarr;</span></a></div></article>
-        <article class="insight reveal" data-delay="2"><figure class="media"><img loading="lazy" decoding="async" src="assets/img/think-2.jpg" alt=""></figure>
+        <article class="insight reveal" data-delay="2"><figure class="media"><img loading="lazy" decoding="async" src="assets/img/think-2.jpg" alt="Connected enterprise network infrastructure"></figure>
           <div class="insight-body"><div class="meta"><span class="cat">Security</span><span>7 min</span></div>
           <h3>Zero Trust isn&rsquo;t a product. It&rsquo;s a way of running the network.</h3>
           <a href="article-zero-trust.html" class="tlink">Read <span class="arr">&rarr;</span></a></div></article>
@@ -115,7 +142,7 @@
 
   <section class="section night cta-band">
     <div class="wrap"><div style="max-width:760px">
-      <h2 class="display h-lg on-night reveal">Start your CBOM with us.</h2>
+      <h2 class="display h-lg on-night reveal">Start with a CBOM assessment.</h2>
       <p class="lead reveal" data-delay="1" style="margin-top:22px">A cryptographic discovery engagement gives you the map , 
         and the priority order, in weeks, not quarters.</p>
       <a href="contact.html" class="btn btn-signal reveal" data-delay="2" style="margin-top:30px">Book a briefing <span class="arr">&rarr;</span></a>
@@ -123,6 +150,6 @@
   </section>
 
   <div id="footer-mount"></div>
-  <script src="assets/js/main.js?v=20260623"></script>
+  <script src="assets/js/main.js?v=20261229"></script>
 </body>
 </html>

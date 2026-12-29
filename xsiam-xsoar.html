@@ -12,8 +12,8 @@
 
     gtag('config', 'G-9E2P7FB4HZ');
   </script>
-  <title>Cortex XSIAM &amp; XSOAR Deployment Experts | Features, vs Splunk, From-Scratch Build | CausQ</title>
-  <meta name="description" content="What Cortex XSIAM is, the core features that set it apart from Splunk and legacy SIEMs, and how CausQ deploys it from scratch: playbook automation, correlation rules, integrations and scripts, engineered and validated end to end." />
+  <title>Cortex XSIAM vs XSOAR | Deployment Services | CausQ</title>
+  <meta name="description" content="Compare Cortex XSIAM and XSOAR, when to use each, and how CausQ engineers deploy, migrate and tune detection, data pipelines and response playbooks." />
   <link rel="canonical" href="https://causq.com/xsiam-xsoar.html" />
   <meta name="theme-color" content="#0b0b0d" />
   <meta property="og:type" content="website" />
@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800;900&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/styles.css?v=20260706a" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -41,6 +41,8 @@
     "description": "End-to-end Cortex XSIAM deployment from scratch: data onboarding, parsing and datasets, ML-analytics tuning, correlation rules mapped to MITRE ATT&CK, XSOAR playbook automation, integrations and custom Python scripts, plus detection validation and hypercare."
   }
   </script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://causq.com/#organization","name":"CausQ","url":"https://causq.com/","logo":"https://causq.com/assets/img/causq-word-ink.png","email":"hello@causq.com","description":"Engineer-led AI, network modernization and quantum-era security services for enterprises.","areaServed":"Worldwide"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does XSIAM replace XSOAR?","acceptedAnswer":{"@type":"Answer","text":"Not automatically. XSIAM includes automation capabilities, while XSOAR remains relevant for complex cross-platform playbooks and case workflows. Map your existing use cases before retiring a platform."}},{"@type":"Question","name":"Should we deploy XSIAM or XSOAR first?","acceptedAnswer":{"@type":"Answer","text":"Start with the bottleneck. If detection data and investigation are the problem, assess XSIAM first. If response handoffs and repetitive analyst steps dominate, assess XSOAR workflows first."}},{"@type":"Question","name":"Can existing XSOAR playbooks move to XSIAM?","acceptedAnswer":{"@type":"Answer","text":"Some workflows may be redesigned for the target environment, but do not assume direct portability. Inventory integrations, permissions, scripts and analyst approvals, then test each workflow."}}]}</script>
 </head>
 <body>
   <div id="nav-mount"></div>
@@ -137,9 +139,9 @@
       </div>
       <div class="cqx-ticker reveal" data-delay="4">
         <div class="tk"><b>SIEM<span class="u">+</span>XDR<span class="u">+</span>SOAR</b><span>One platform, not three tools</span></div>
-        <div class="tk"><b><span data-count="98" data-suffix="%">0</span></b><span>Fewer alerts via smart grouping</span></div>
+        <div class="tk"><b><span data-count="98" data-suffix="%">98%</span></b><span>Fewer alerts via smart grouping</span></div>
         <div class="tk"><b>Mins<span class="u">,</span> not days</b><span>Mean time to respond</span></div>
-        <div class="tk"><b><span data-count="1000" data-suffix="+">0</span></b><span>Supported data sources</span></div>
+        <div class="tk"><b><span data-count="1000" data-suffix="+">1,000+</span></b><span>Supported data sources</span></div>
       </div>
     </div>
     <span class="phero-scroll"></span>
@@ -320,7 +322,7 @@
   <section class="feature-x flip" aria-label="From zero to a self-driving SOC">
     <div class="fx-grid">
       <div class="fx-media">
-        <img src="assets/img/feature-ai.jpg" alt="" data-parallax="0.10" onerror="this.closest('.fx-media').style.background='linear-gradient(135deg,#0b0b0d,#131318)'" />
+        <img src="assets/img/feature-ai.jpg" alt="Abstract view of data streams across a security operations platform" data-parallax="0.10" onerror="this.closest('.fx-media').style.background='linear-gradient(135deg,#0b0b0d,#131318)'" />
       </div>
       <div class="fx-copy night" style="background:var(--night)">
         <div class="inner">
@@ -770,11 +772,11 @@
       </div>
       <div class="stat-grid">
         <div class="stat reveal">
-          <div class="v"><span data-count="98" data-suffix="%">0</span></div>
+          <div class="v"><span data-count="98" data-suffix="%">98%</span></div>
           <div class="l">Fewer alerts once causality grouping collapses noise into incidents.</div>
         </div>
         <div class="stat reveal" data-delay="1">
-          <div class="v"><span data-count="1000" data-suffix="+">0</span></div>
+          <div class="v"><span data-count="1000" data-suffix="+">1,000+</span></div>
           <div class="l">Data sources supported natively, normalized into one schema.</div>
         </div>
         <div class="stat reveal" data-delay="2">
@@ -782,7 +784,7 @@
           <div class="l">Mean time to respond when playbooks run the first response.</div>
         </div>
         <div class="stat reveal" data-delay="3">
-          <div class="v"><span data-count="24" data-suffix="/7">0</span></div>
+          <div class="v"><span data-count="24" data-suffix="/7">24/7</span></div>
           <div class="l">Automated triage and containment, awake when your analysts aren't.</div>
         </div>
       </div>
@@ -816,6 +818,29 @@
     </div>
   </section>
 
+  <section class="section warm" id="xsiam-vs-xsoar">
+    <div class="wrap">
+      <div class="split-head"><div><span class="kicker reveal">Platform decision</span><h2 class="display h-lg reveal" style="margin-top:16px">Cortex XSIAM vs XSOAR</h2></div><p class="lead reveal">XSIAM and XSOAR overlap in automation, but they solve different primary problems. Choose the operating model first, then decide how each platform fits.</p></div>
+      <div class="seo-table-wrap"><table class="seo-table"><thead><tr><th scope="col">Decision</th><th scope="col">Cortex XSIAM</th><th scope="col">Cortex XSOAR</th></tr></thead><tbody>
+        <tr><th scope="row">Primary role</th><td>Unified security data, analytics, detection and investigation platform.</td><td>Security orchestration, case workflows, integrations and response automation.</td></tr>
+        <tr><th scope="row">Start here when</th><td>You are replatforming SIEM or SOC data and detection operations.</td><td>You need to automate analyst workflows across existing security tools.</td></tr>
+        <tr><th scope="row">Engineering focus</th><td>Data onboarding, parsing, analytics, correlation and incident quality.</td><td>Playbooks, connectors, scripts, approvals and case handling.</td></tr>
+        <tr><th scope="row">Together</th><td colspan="2">Use a shared incident model and clear ownership for detections, playbooks and response actions.</td></tr>
+      </tbody></table></div>
+      <div class="prose" style="margin-top:48px">
+        <h3>When to use each</h3>
+        <p>Choose XSIAM when the primary problem is a fragmented or noisy detection stack and you need to redesign ingestion, analytics and investigation. Choose XSOAR when orchestration across existing products is the priority. Some SOCs use both: XSIAM for detection and investigation, XSOAR for established response workflows. Validate the product capabilities and licensing in your own target architecture.</p>
+        <h3>A practical migration path</h3>
+        <ol><li>Inventory data sources, detections, cases, playbooks and integrations.</li><li>Define which workflows move, which remain and what success looks like for analysts.</li><li>Build a pilot with representative incidents and parallel validation.</li><li>Cut over by source and workflow, with rollback and runbooks.</li></ol>
+        <p>For a legacy SIEM replacement, see our <a href="splunk-to-xsiam-migration.html">Splunk to XSIAM migration approach</a>. For the wider platform program, see <a href="palo-alto-networks-professional-services.html">Palo Alto Networks professional services</a>.</p>
+        <h3>Frequently asked questions</h3>
+        <h3>Does XSIAM replace XSOAR?</h3><p>Not automatically. XSIAM includes automation capabilities, while XSOAR remains relevant for complex cross-platform playbooks and case workflows. Map your existing use cases before retiring a platform.</p>
+        <h3>Should we deploy XSIAM or XSOAR first?</h3><p>Start with the bottleneck. If detection data and investigation are the problem, assess XSIAM first. If response handoffs and repetitive analyst steps dominate, assess XSOAR workflows first.</p>
+        <h3>Can existing XSOAR playbooks move to XSIAM?</h3><p>Some workflows may be redesigned for the target environment, but do not assume direct portability. Inventory integrations, permissions, scripts and analyst approvals, then test each workflow.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ===================== CTA ===================== -->
   <section class="section night cta-band">
     <div class="wrap">
@@ -831,7 +856,7 @@
   </section>
 
   <div id="footer-mount"></div>
-  <script src="assets/js/main.js?v=20260623"></script>
+  <script src="assets/js/main.js?v=20261229"></script>
   <script>
     /* copy-to-clipboard for each console; strips token markup, keeps the code */
     document.querySelectorAll('.copy-btn').forEach(btn => {
