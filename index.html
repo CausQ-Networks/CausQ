@@ -45,7 +45,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/styles.css?v=20261229g" />
   <link rel="stylesheet" href="assets/css/theme.css?v=20261229g" />
-  <link rel="stylesheet" href="assets/css/home-hv.css?v=20261229h" />
+  <link rel="stylesheet" href="assets/css/home-hv.css?v=20261229an" />
+  <link rel="preload" href="assets/img/motion/hero/0001.webp" as="image" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Are you really vendor-agnostic?","acceptedAnswer":{"@type":"Answer","text":"Yes. We carry deep certifications across Cisco, Juniper, Arista, Palo Alto Networks, NVIDIA and the hyperscalers, but no resale targets. The architecture is chosen for your requirements, and we put the reasoning in writing."}},{"@type":"Question","name":"How senior is the team, actually?","acceptedAnswer":{"@type":"Answer","text":"The engineers who scope your program deliver your program. Our bench is built from people who have run enterprise estates themselves, and we keep teams small enough that you know everyone on them."}},{"@type":"Question","name":"Do you work globally?","acceptedAnswer":{"@type":"Answer","text":"Yes. Delivery is remote-first with on-site presence where the work needs hands on hardware, and managed operations follow the sun, 24/7."}},{"@type":"Question","name":"How does an engagement start?","acceptedAnswer":{"@type":"Answer","text":"With a free briefing. If there is a fit, the usual next step is a fixed-scope assessment that produces a roadmap you own, whether or not we deliver it."}},{"@type":"Question","name":"Will we be locked in?","acceptedAnswer":{"@type":"Answer","text":"No. Everything we build is documented, automated and handed over. Lock-in is a design flaw, and we treat it as one."}},{"@type":"Question","name":"Can you work alongside our existing partners?","acceptedAnswer":{"@type":"Answer","text":"Routinely. We integrate with incumbent MSPs, carriers and resellers, and we are comfortable being the smallest, most senior team in the room."}}]}</script>
 </head>
 <body class="home-hv" id="top">
@@ -53,76 +54,43 @@
   <div id="nav-mount"></div>
 
   <main id="main">
-    <header class="hv-hero">
-      <div class="hv-hero-sky" aria-hidden="true"></div>
-      <div class="hv-wrap">
-        <div class="hv-orbit" aria-hidden="true">
-          <svg class="hv-orbit-svg" viewBox="0 0 420 280" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="ringMetal" x1="40" y1="20" x2="380" y2="240" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#f4fbff"/>
-                <stop offset=".28" stop-color="#9ec4e4"/>
-                <stop offset=".55" stop-color="#4d7eab"/>
-                <stop offset=".78" stop-color="#d7ebf8"/>
-                <stop offset="1" stop-color="#6f97bb"/>
-              </linearGradient>
-              <linearGradient id="ringEdge" x1="80" y1="40" x2="340" y2="220" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#ffffff" stop-opacity=".9"/>
-                <stop offset="1" stop-color="#2f5f8c" stop-opacity=".35"/>
-              </linearGradient>
-              <radialGradient id="coreGlow" cx="50%" cy="45%" r="55%">
-                <stop stop-color="#7fe7f4" stop-opacity=".55"/>
-                <stop offset="1" stop-color="#256fad" stop-opacity="0"/>
-              </radialGradient>
-              <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%">
-                <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#1c4a72" flood-opacity=".22"/>
-              </filter>
-            </defs>
-            <ellipse cx="210" cy="248" rx="128" ry="16" fill="#7ea3c4" opacity=".2"/>
-            <g filter="url(#softShadow)">
-              <path d="M78 78c0 22 59 40 132 40s132-18 132-40v28c0 22-59 40-132 40S78 128 78 106z" fill="#6f97bb"/>
-              <ellipse cx="210" cy="78" rx="132" ry="38" fill="url(#ringMetal)"/>
-              <ellipse cx="210" cy="70" rx="132" ry="38" fill="url(#ringEdge)" opacity=".55"/>
-              <ellipse cx="210" cy="78" rx="86" ry="22" fill="#eaf6fd"/>
-              <ellipse cx="210" cy="74" rx="86" ry="20" fill="#f8fcff" opacity=".85"/>
-            </g>
-            <rect x="168" y="112" width="84" height="78" rx="18" fill="rgba(214,236,250,.55)" stroke="rgba(255,255,255,.75)"/>
-            <circle cx="210" cy="150" r="42" fill="url(#coreGlow)"/>
-            <circle cx="210" cy="150" r="24" stroke="#06B6D4" stroke-width="3" opacity=".9"/>
-            <circle cx="210" cy="150" r="8" fill="#06B6D4" opacity=".4"/>
-            <g filter="url(#softShadow)">
-              <path d="M62 206c0 24 66 44 148 44s148-20 148-44v30c0 24-66 44-148 44S62 260 62 236z" fill="#5d86ab"/>
-              <ellipse cx="210" cy="206" rx="148" ry="42" fill="url(#ringMetal)"/>
-              <ellipse cx="210" cy="196" rx="148" ry="42" fill="url(#ringEdge)" opacity=".5"/>
-              <ellipse cx="210" cy="206" rx="96" ry="24" fill="#e7f3fb"/>
-              <ellipse cx="210" cy="202" rx="96" ry="22" fill="#f8fcff" opacity=".8"/>
-            </g>
-          </svg>
-        </div>
-        <div class="hv-badge">Vendor-agnostic <b>engineer-led</b> delivery</div>
-        <h1 class="hv-h1"><span class="g1">Engineering the</span> <span class="keep">AI-native</span> <span class="g2">enterprise</span></h1>
-        <p class="hv-sub">CausQ makes the enterprise AI-native, modernizes the network it runs on, and keeps it secure for the quantum era. One integrated system, not three disconnected programs.</p>
-        <div class="hv-cta">
-          <a href="contact.html" class="btn btn-dark">Start a conversation</a>
-          <a href="https://cal.com/causq/30min?overlayCalendar=true" target="_blank" rel="noopener" class="btn btn-ghost">Book a 30-min briefing</a>
-        </div>
-        <div class="hv-works">
-          <span>Engineered across</span>
-          <span class="hv-chip">Cisco</span>
-          <span class="hv-chip">Juniper</span>
-          <span class="hv-chip">Palo Alto Networks</span>
-          <span class="hv-chip">NVIDIA</span>
-        </div>
-        <div class="hv-stats">
-          <div class="hv-stat"><b>24/7</b><span>Follow-the-sun delivery</span></div>
-          <div class="hv-stat"><b>3</b><span>Practices, one program</span></div>
-          <div class="hv-stat"><b>Senior-led</b><span>The people who scope the work do the work</span></div>
+    <header class="hv-hero" id="hero">
+      <div class="hv-hero-pin">
+        <canvas class="hv-glass-canvas" id="heroGlass" aria-hidden="true"></canvas>
+        <div class="hv-glass-fallback" aria-hidden="true"></div>
+        <img class="hv-glass-poster" src="assets/img/motion/hero/0001.webp" alt="" width="1280" height="720" decoding="async">
+        <div class="hv-wrap hv-hero-copy">
+          <div class="hv-hero-lead">
+            <div class="hv-badge">Vendor-agnostic <b>engineer-led</b> delivery</div>
+            <h1 class="hv-h1"><span class="g1">Engineering the</span> <span class="keep">AI-native</span> <span class="g2">enterprise</span></h1>
+            <p class="hv-sub">CausQ makes the enterprise AI-native, modernizes the network it runs on, and keeps it secure for the quantum era. One integrated system, not three disconnected programs.</p>
+            <div class="hv-cta">
+              <a href="contact.html" class="btn btn-dark">Start a conversation</a>
+              <a href="https://cal.com/causq/30min?overlayCalendar=true" target="_blank" rel="noopener" class="btn btn-ghost">Book a 30-min briefing</a>
+            </div>
+            <div class="hv-works">
+              <span>Engineered across</span>
+              <span class="hv-chip">Cisco</span>
+              <span class="hv-chip">Juniper</span>
+              <span class="hv-chip">Palo Alto Networks</span>
+              <span class="hv-chip">NVIDIA</span>
+            </div>
+          </div>
+          <div class="hv-stats">
+            <div class="hv-stat-group">
+              <div class="hv-stat"><b>24/7</b><span>Follow-the-sun delivery</span></div>
+              <div class="hv-stat"><b>3</b><span>Practices, one program</span></div>
+            </div>
+            <div class="hv-stat-gap" aria-hidden="true"></div>
+            <div class="hv-stat hv-stat-end"><b>Senior-led</b><span>The people who scope the work do the work</span></div>
+          </div>
         </div>
       </div>
     </header>
 
-    <section class="hv-sec" id="capabilities">
+    <section class="hv-sec hv-reveal" id="capabilities">
       <div class="hv-wrap">
+        <div class="hv-cap-glass" data-glass="capsule" aria-hidden="true"></div>
         <div class="hv-sec-head">
           <div>
             <h2 class="hv-h2">Upgrade how the enterprise runs</h2>
@@ -136,7 +104,7 @@
         <div class="hv-track" id="capTrack">
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/do-ai.jpg" alt="">
+              <img src="assets/img/do-ai.jpg" alt="" loading="lazy" decoding="async">
               <span class="tag">AI</span>
               <div class="metric">3&times;<small>Faster AI to production</small></div>
             </div>
@@ -149,7 +117,7 @@
           </article>
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/do-network.jpg" alt="">
+              <img src="assets/img/do-network.jpg" alt="" loading="lazy" decoding="async">
               <span class="tag">Network</span>
               <div class="metric">60%<small>Less network overhead on modernized estates</small></div>
             </div>
@@ -162,7 +130,7 @@
           </article>
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/do-quantum.jpg" alt="">
+              <img src="assets/img/do-quantum.jpg" alt="" loading="lazy" decoding="async">
               <span class="tag">Quantum</span>
               <div class="metric">CBOM<small>Cryptographic inventory before migration</small></div>
             </div>
@@ -175,7 +143,7 @@
           </article>
           <article class="hv-slide">
             <div class="hv-slide-viz">
-              <img src="assets/img/dashboard-xsoar.png" alt="">
+              <img src="assets/img/dashboard-xsoar.png" alt="" loading="lazy" decoding="async">
               <span class="tag">SecOps</span>
               <div class="metric">XSIAM<small>Detection, automation and response, engineered</small></div>
             </div>
@@ -190,7 +158,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="praxis">
+    <section class="hv-sec hv-reveal" id="praxis">
       <div class="hv-wrap">
         <div class="hv-center" style="margin-bottom:36px">
           <div class="hv-kicker">Praxis platform</div>
@@ -233,7 +201,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="specialised">
+    <section class="hv-sec hv-reveal" id="specialised">
       <div class="hv-wrap">
         <div class="hv-sec-head">
           <div>
@@ -262,7 +230,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="guides">
+    <section class="hv-sec hv-reveal" id="guides">
       <div class="hv-wrap hv-center" style="margin-bottom:36px">
         <h2 class="hv-h2">Start with the real work</h2>
         <p class="hv-lead">Focused engineering guides for the programs teams actually run.</p>
@@ -279,7 +247,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="how-we-work">
+    <section class="hv-sec hv-reveal" id="how-we-work">
       <div class="hv-wrap hv-center">
         <h2 class="hv-h2">How CausQ delivers</h2>
         <p class="hv-lead">Assess, architect, build, hand over. Then your team runs it.</p>
@@ -290,7 +258,7 @@
           <button type="button" data-tab="handover" role="tab" aria-selected="false">Hand over</button>
         </div>
         <div class="hv-stage" id="workStage">
-          <figure><img id="workImg" src="assets/img/do-hero.jpg" alt="CausQ engineers assessing an enterprise estate"></figure>
+          <figure><img id="workImg" src="assets/img/do-hero.jpg" alt="CausQ engineers assessing an enterprise estate" loading="lazy" decoding="async"></figure>
           <div class="copy" style="text-align:left">
             <h3 id="workTitle">See the estate before anyone touches it.</h3>
             <p class="hv-lead" id="workCopy">Surveys, discovery and cryptographic inventory. Every key, link and dependency mapped.</p>
@@ -300,7 +268,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="trust">
+    <section class="hv-sec hv-reveal" id="trust">
       <div class="hv-wrap hv-trust">
         <div class="hv-trust-copy">
           <h2 class="hv-h2">How CausQ keeps the work honest</h2>
@@ -309,18 +277,22 @@
         </div>
         <div class="hv-trust-list">
           <article class="hv-trust-card">
+            <div class="hv-glass-obj" data-glass="orbit" aria-hidden="true"></div>
             <h3>Vendor-agnostic</h3>
             <p>We hold no resale quotas. Recommendations follow your requirements, not a partner tier.</p>
           </article>
           <article class="hv-trust-card">
+            <div class="hv-glass-obj" data-glass="node" aria-hidden="true"></div>
             <h3>Senior-led</h3>
             <p>The people who scope the work do the work. No bait and switch to a junior bench.</p>
           </article>
           <article class="hv-trust-card">
+            <div class="hv-glass-obj" data-glass="shield" aria-hidden="true"></div>
             <h3>Built to hand over</h3>
             <p>If your team cannot run it without us, we have not finished. Knowledge transfer is the deliverable.</p>
           </article>
           <article class="hv-trust-card">
+            <div class="hv-glass-obj" data-glass="twin" aria-hidden="true"></div>
             <h3>One system</h3>
             <p>AI, network and security designed together, because that is where the compounding value lives.</p>
           </article>
@@ -328,7 +300,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="working">
+    <section class="hv-sec hv-reveal" id="working">
       <div class="hv-wrap">
         <div class="hv-center" style="margin-bottom:32px">
           <div class="hv-kicker">Ways of working</div>
@@ -374,7 +346,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="faq">
+    <section class="hv-sec hv-reveal" id="faq">
       <div class="hv-wrap">
         <div class="hv-center" style="margin-bottom:28px">
           <div class="hv-kicker">FAQ</div>
@@ -410,7 +382,7 @@
       </div>
     </section>
 
-    <section class="hv-sec" id="insights">
+    <section class="hv-sec hv-reveal" id="insights">
       <div class="hv-wrap">
         <div class="hv-sec-head">
           <div>
@@ -421,22 +393,22 @@
         </div>
         <div class="hv-notes">
           <a class="hv-note" href="article-harvest-now-decrypt-later.html">
-            <img src="assets/img/think-feature.jpg" alt="">
+            <img src="assets/img/think-feature.jpg" alt="" loading="lazy" decoding="async">
             <div class="body"><span class="cat">Quantum</span><h3>Harvest now, decrypt later</h3><p>A pragmatic plan to become crypto-agile before the deadline finds you.</p></div>
           </a>
           <a class="hv-note" href="article-zero-trust.html">
-            <img src="assets/img/think-2.jpg" alt="">
+            <img src="assets/img/think-2.jpg" alt="" loading="lazy" decoding="async">
             <div class="body"><span class="cat">Security</span><h3>Zero Trust is a way of running the network</h3><p>How to operationalize identity-first security without grinding the business to a halt.</p></div>
           </a>
           <a class="hv-note" href="article-three-programs.html">
-            <img src="assets/img/think-3.jpg" alt="">
+            <img src="assets/img/think-3.jpg" alt="" loading="lazy" decoding="async">
             <div class="body"><span class="cat">Operating model</span><h3>One system, not three programs</h3><p>The organisational design that lets AI, network and security compound.</p></div>
           </a>
         </div>
       </div>
     </section>
 
-    <section class="hv-sec hv-final">
+    <section class="hv-sec hv-final hv-reveal">
       <div class="hv-wrap">
         <h2 class="hv-h2">Make the next program<br>one your team can run.</h2>
         <a href="https://cal.com/causq/30min?overlayCalendar=true" target="_blank" rel="noopener" class="btn btn-dark">Book a briefing</a>
@@ -448,6 +420,7 @@
   <div id="footer-mount"></div>
   <div id="logo-mount" hidden></div>
   <script src="assets/js/main.js?v=20261229g"></script>
-  <script src="assets/js/home-hv.js?v=20261229g"></script>
+  <script src="assets/js/glass-scene.js?v=20261229am" defer></script>
+  <script src="assets/js/home-hv.js?v=20261229am" defer></script>
 </body>
 </html>

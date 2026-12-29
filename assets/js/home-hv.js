@@ -69,4 +69,20 @@
       if (link){ link.setAttribute('href', data.href); link.innerHTML = data.link + ' <span class="arr">&rarr;</span>'; }
     });
   });
+
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reveals = document.querySelectorAll('.hv-reveal');
+  if (reduce || !('IntersectionObserver' in window)) {
+    reveals.forEach(function(el){ el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px 12% 0px' });
+    reveals.forEach(function(el){ io.observe(el); });
+  }
 })();
