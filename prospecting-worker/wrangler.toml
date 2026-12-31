@@ -25,7 +25,8 @@ SMTP_HOST = "smtp.zoho.in"
 SMTP_PORT = "465"
 SMTP_USER = "hello@causq.com"
 TEAM_DOMAIN = "https://causq.cloudflareaccess.com"
-# Production must set ACCESS_AUD. Local wrangler uses .dev.vars.
+ACCESS_AUD = "b1779f470feda32b263a16c0886a14033a48f67201a308e327616581f13441d9"
+ACCESS_EXTRA_ISSUERS = "https://emaanwelfaretrust.cloudflareaccess.com"
 ACCESS_REQUIRED = "true"
 
 # More specific than causq-forms (causq.com/api/*), so this Worker owns the path.
@@ -43,4 +44,5 @@ crons = ["0 8 * * 1-5", "*/15 7-18 * * 1-5"]
 #   CAL_WEBHOOK_SECRET
 #   APOLLO_API_KEY
 #   CRUSTDATA_API_KEY
-#   ACCESS_AUD
+# ACCESS_AUD is a plain var (application audience), not a secret.
+# ACCESS_EXTRA_ISSUERS accepts comma-separated Access issuer URLs.

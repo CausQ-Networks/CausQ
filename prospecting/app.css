@@ -121,6 +121,7 @@ body {
   padding: 12px 14px;
   margin: 0 0 18px;
 }
+.banner .btn { margin-left: 10px; }
 
 .glass {
   background: var(--glass);

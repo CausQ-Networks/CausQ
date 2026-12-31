@@ -33,7 +33,8 @@ CausQ/
 │   ├── css/styles.css      Shared, CSS-variable-driven design system
 │   ├── js/main.js          Shared behaviour (nav/footer injection, forms, reveals)
 │   └── img/                Optimized images (_source/ holds originals)
-├── worker/                 Cloudflare Worker "causq-forms" (production form/email backend)
+├── worker/                 Legacy MailerLite/MailerSend forms Worker source
+├── forms-worker/           Deploy bundle for Worker "causq-forms" (Zoho SMTP)
 ├── portal/                 Client portal app (Next.js + Supabase), deploys separately
 └── backend/                Rust (Axum) API + SQLite — LOCAL DEV ONLY, not production
 ```

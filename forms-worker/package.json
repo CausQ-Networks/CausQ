@@ -1,0 +1,15 @@
+{
+  "name": "causq-forms",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "build:deploy": "node scripts/build-deploy.mjs",
+    "test": "node scripts/test-forms.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.16.0"
+  }
+}

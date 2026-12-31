@@ -26,7 +26,9 @@
       "SMTP_PORT": "465",
       "SMTP_USER": "hello@causq.com",
       "TEAM_DOMAIN": "https://causq.cloudflareaccess.com",
-      "ACCESS_REQUIRED": "true"
+      "ACCESS_REQUIRED": "true",
+      "ACCESS_AUD": "b1779f470feda32b263a16c0886a14033a48f67201a308e327616581f13441d9",
+      "ACCESS_EXTRA_ISSUERS": "https://emaanwelfaretrust.cloudflareaccess.com"
     },
     "secrets": [
       "LLM_API_KEY",
@@ -34,8 +36,7 @@
       "MAILERSEND_API_KEY",
       "CAL_WEBHOOK_SECRET",
       "APOLLO_API_KEY",
-      "CRUSTDATA_API_KEY",
-      "ACCESS_AUD"
+      "CRUSTDATA_API_KEY"
     ]
   },
   "routes": [

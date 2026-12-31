@@ -17,6 +17,7 @@ on:
       - "portal/**"
       - "worker/**"
       - "prospecting-worker/**"
+      - "forms-worker/**"
       - "backend/**"
   workflow_dispatch:
 

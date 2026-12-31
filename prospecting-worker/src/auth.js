@@ -1,11 +1,23 @@
 import { b64urlToBytes, decodeJwtPart, json } from "./util.js";
 
-const jwksCache = { keys: null, fetchedAt: 0 };
+const jwksCache = {};
+
+function stripSlash(value) {
+  return String(value || "").trim().replace(/\/+$/, "");
+}
 
 function teamDomain(env) {
   const raw = String(env.TEAM_DOMAIN || "").trim();
   if (!raw) return "";
-  return raw.startsWith("http") ? raw.replace(/\/+$/, "") : `https://${raw.replace(/\/+$/, "")}`;
+  return raw.startsWith("http") ? stripSlash(raw) : `https://${stripSlash(raw)}`;
+}
+
+function allowedIssuers(env, team) {
+  const extra = String(env.ACCESS_EXTRA_ISSUERS || "")
+    .split(",")
+    .map((item) => stripSlash(item))
+    .filter(Boolean);
+  return [stripSlash(team), ...extra];
 }
 
 function isLocalRequest(request) {
@@ -48,14 +60,19 @@ export async function requireAccess(request, env) {
   }
 
   try {
-    const payload = await verifyAccessJwt(token, team, aud);
+    const payload = await verifyAccessJwt(token, team, aud, env);
     return { email: payload.email || payload.sub || "access-user", payload };
   } catch (err) {
-    return { error: json({ ok: false, error: "invalid Access token" }, 401) };
+    return {
+      error: json(
+        { ok: false, error: "invalid Access token", reason: err && err.message ? err.message : String(err) },
+        401
+      ),
+    };
   }
 }
 
-async function verifyAccessJwt(token, team, aud) {
+async function verifyAccessJwt(token, team, aud, env) {
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("malformed jwt");
   const header = decodeJwtPart(parts[0]);
@@ -65,11 +82,15 @@ async function verifyAccessJwt(token, team, aud) {
   const now = Math.floor(Date.now() / 1000);
   if (payload.exp && now > payload.exp + 60) throw new Error("expired");
   if (payload.nbf && now + 60 < payload.nbf) throw new Error("nbf");
-  if (payload.iss !== team) throw new Error("issuer");
+
+  const iss = stripSlash(payload.iss);
+  const issuers = allowedIssuers(env, team);
+  if (!issuers.includes(iss)) throw new Error("issuer " + payload.iss);
+
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!audiences.includes(aud)) throw new Error("audience");
 
-  const jwk = await findJwk(team, header.kid);
+  const jwk = await findJwk(iss, header.kid);
   const key = await crypto.subtle.importKey(
     "jwk",
     jwk,
@@ -87,16 +108,20 @@ async function verifyAccessJwt(token, team, aud) {
   return payload;
 }
 
-async function findJwk(team, kid) {
+async function findJwk(issuer, kid) {
   const now = Date.now();
-  if (!jwksCache.keys || now - jwksCache.fetchedAt > 60 * 60 * 1000) {
-    const res = await fetch(`${team}/cdn-cgi/access/certs`);
+  let cached = jwksCache[issuer];
+  const stale =
+    !cached ||
+    now - cached.fetchedAt > 60 * 60 * 1000 ||
+    !(cached.keys || []).some((k) => k.kid === kid);
+  if (stale) {
+    const res = await fetch(`${issuer}/cdn-cgi/access/certs`);
     if (!res.ok) throw new Error("jwks fetch failed");
     const data = await res.json();
-    jwksCache.keys = data.keys || [];
-    jwksCache.fetchedAt = now;
+    cached = jwksCache[issuer] = { keys: data.keys || [], fetchedAt: now };
   }
-  const jwk = (jwksCache.keys || []).find((k) => k.kid === kid) || jwksCache.keys[0];
-  if (!jwk) throw new Error("no jwk");
+  const jwk = (cached.keys || []).find((k) => k.kid === kid);
+  if (!jwk) throw new Error("no jwk for kid");
   return jwk;
 }

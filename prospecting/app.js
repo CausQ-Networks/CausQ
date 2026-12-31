@@ -23,14 +23,23 @@ const titles = {
   settings: ["Campaign", "Send mode and caps"],
 };
 
+function isLocalHost() {
+  return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+}
+
 async function api(path, options = {}) {
   const res = await fetch(`${API_ROOT}/api/prospecting${path}`, {
-    credentials: "include",
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
+    credentials: "same-origin",
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.reason = data.reason || data.error || `Request failed (${res.status})`;
+    throw err;
+  }
   return data;
 }
 
@@ -39,6 +48,25 @@ function banner(text, isError) {
   el.hidden = !text;
   el.textContent = text || "";
   el.style.borderColor = isError ? "#f0b4b4" : "";
+}
+
+function showBootError(err) {
+  const el = document.getElementById("banner");
+  el.hidden = false;
+  el.style.borderColor = "#f0b4b4";
+  if (err && err.status === 401 && !isLocalHost()) {
+    el.innerHTML =
+      'Your sign-in expired. Reload to sign in again. <button class="btn small" type="button" id="btnReloadAuth">Reload</button>';
+    const btn = document.getElementById("btnReloadAuth");
+    if (btn) btn.onclick = () => location.reload();
+    return;
+  }
+  const reason = (err && (err.reason || err.message)) || "unknown error";
+  if (isLocalHost()) {
+    el.textContent = `Couldn't reach the prospecting service: ${reason}. Start the prospecting Worker on port 8788.`;
+    return;
+  }
+  el.textContent = `Couldn't reach the prospecting service: ${reason}`;
 }
 
 function setView(view) {
@@ -568,10 +596,15 @@ function renderInbox() {
     </div>
   `;
   document.getElementById("btnReply").onclick = async () => {
+    const leadId = document.getElementById("replyLead").value;
+    if (!leadId) {
+      banner("Add a lead before logging a reply.", true);
+      return;
+    }
     try {
       await api("/replies", {
         method: "POST",
-        body: JSON.stringify({ lead_id: document.getElementById("replyLead").value, body: document.getElementById("replyBody").value }),
+        body: JSON.stringify({ lead_id: leadId, body: document.getElementById("replyBody").value }),
       });
       await refresh();
       banner("Reply logged.");
@@ -581,6 +614,10 @@ function renderInbox() {
   };
   document.getElementById("btnBook").onclick = async () => {
     const lead = state.leads.find((l) => l.id === document.getElementById("bookLead").value);
+    if (!lead) {
+      banner("Add a lead before marking a booking.", true);
+      return;
+    }
     const start = new Date();
     start.setUTCHours(start.getUTCHours() + 26);
     try {
@@ -714,6 +751,6 @@ document.getElementById("btnFlow").onclick = async () => {
     await api("/bootstrap");
     await refresh();
   } catch (err) {
-    banner(`API unavailable: ${err.message}. Start the prospecting Worker on port 8788.`, true);
+    showBootError(err);
   }
 })();

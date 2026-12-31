@@ -69,7 +69,7 @@ The module part name must match `main_module` (`worker.js`).
 ## 3. Put secrets
 
 ```bash
-for NAME in LLM_API_KEY SMTP_PASSWORD CAL_WEBHOOK_SECRET ACCESS_AUD APOLLO_API_KEY CRUSTDATA_API_KEY MAILERSEND_API_KEY; do
+for NAME in LLM_API_KEY SMTP_PASSWORD CAL_WEBHOOK_SECRET APOLLO_API_KEY CRUSTDATA_API_KEY MAILERSEND_API_KEY; do
   echo "Set $NAME with PUT /accounts/$ACCOUNT_ID/workers/scripts/$SCRIPT_NAME/secrets"
 done
 ```
@@ -83,7 +83,11 @@ curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/worke
 
 Repeat for each secret in `manifest.json`. `SMTP_PASSWORD` is the Zoho
 app-specific password for `SMTP_USER`. `TEAM_DOMAIN` is a plain var defaulting
-to `https://causq.cloudflareaccess.com`. `MAILERSEND_API_KEY` is optional and
+to `https://causq.cloudflareaccess.com`. `ACCESS_AUD` is a plain var (the
+prospecting Access application audience), not a secret.
+`ACCESS_EXTRA_ISSUERS` is a plain var defaulting to
+`https://emaanwelfaretrust.cloudflareaccess.com` so tokens issued before the
+Zero Trust team rename still verify. `MAILERSEND_API_KEY` is optional and
 only used when `EMAIL_PROVIDER=mailersend`.
 
 On later code-only uploads, add `"keep_bindings": ["secret_text"]` to metadata so

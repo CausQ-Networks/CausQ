@@ -93,6 +93,13 @@ Cloudflare aggressively caches CSS/JS. When you change `styles.css` or
 
 Dates use the project's clock (mid-2026).
 
+- **Contact form Worker + prospecting Access hotfix** (2026-12-31). New
+  `forms-worker/` bundle for `causq-forms` on `/api/contact*`, `/api/subscribe*`,
+  `/api/apply*`, `/api/roles*` (apex and www). Zoho SMTP notify to
+  `hello@causq.com`. Prospecting Access JWT now accepts extra issuers and
+  fetches JWKS from the token issuer. Dashboard 401 copy no longer mentions
+  port 8788 in production. Do not merge until Worker upload is intended.
+
 - **Internal prospecting pipeline at /prospecting** (2026-12-31). Private
   Gojiberry-style outbound tool for CausQ: website to ICP, CSV/manual leads,
   scoring, approve-before-send outreach, LinkedIn assist-mode, Cal.com booking,
