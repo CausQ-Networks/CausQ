@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>CausQ Prospecting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app.css?v=20261231c" />
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <a class="brand" href="/">
+        <span class="brand-mark"></span>
+        <span>CausQ</span>
+      </a>
+      <p class="rail-kicker">Internal prospecting</p>
+      <nav class="nav" id="nav">
+        <button data-view="dashboard" class="active">Dashboard</button>
+        <button data-view="icp">ICP</button>
+        <button data-view="leads">Leads</button>
+        <button data-view="queue">Review queue</button>
+        <button data-view="inbox">Inbox</button>
+        <button data-view="settings">Settings</button>
+      </nav>
+      <div class="rail-foot">
+        <span id="modePill" class="pill">Sample mode</span>
+        <p>Phase 1 workspace: CausQ</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <div>
+          <p class="kicker" id="viewKicker">Auto-meeting booker</p>
+          <h1 id="viewTitle">This week’s pipeline</h1>
+        </div>
+        <div class="top-actions">
+          <button class="btn ghost" id="btnSeed">Reload sample data</button>
+          <button class="btn" id="btnFlow">Run demo flow</button>
+        </div>
+      </header>
+
+      <p class="banner" id="banner" hidden></p>
+
+      <section class="view" id="view-dashboard"></section>
+      <section class="view" id="view-icp" hidden></section>
+      <section class="view" id="view-leads" hidden></section>
+      <section class="view" id="view-queue" hidden></section>
+      <section class="view" id="view-inbox" hidden></section>
+      <section class="view" id="view-settings" hidden></section>
+    </main>
+  </div>
+  <script src="app.js?v=20261231c"></script>
+</body>
+</html>

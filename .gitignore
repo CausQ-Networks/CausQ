@@ -17,3 +17,10 @@ backend/.env
 # Portal deploy artifacts (generated; not source)
 /portal.zip
 /portal-deploy.zip
+
+# Prospecting Worker local state
+/prospecting-worker/node_modules/
+/prospecting-worker/.wrangler/
+/prospecting-worker/.dev.vars
+/worker/node_modules/
+/worker/.wrangler/

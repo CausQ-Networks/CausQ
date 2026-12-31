@@ -16,6 +16,7 @@ on:
     paths-ignore:
       - "portal/**"
       - "worker/**"
+      - "prospecting-worker/**"
       - "backend/**"
   workflow_dispatch:
 

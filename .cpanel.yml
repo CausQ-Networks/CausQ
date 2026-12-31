@@ -44,6 +44,11 @@ deployment:
     - /bin/cp -f marketing/index.html $DEPLOYPATH/marketing/
     - /bin/mkdir -p $DEPLOYPATH/landing-page
     - /bin/cp -f landing-page/index.html $DEPLOYPATH/landing-page/
+    # Private prospecting UI (API lives on the causq-prospecting Worker)
+    - /bin/mkdir -p $DEPLOYPATH/prospecting
+    - /bin/cp -f prospecting/index.html $DEPLOYPATH/prospecting/
+    - /bin/cp -f prospecting/app.css $DEPLOYPATH/prospecting/
+    - /bin/cp -f prospecting/app.js $DEPLOYPATH/prospecting/
     - /bin/cp -f sitemap.xml $DEPLOYPATH
     - /bin/cp -f robots.txt $DEPLOYPATH
     - /bin/cp -f llms.txt $DEPLOYPATH

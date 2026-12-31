@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local wrangler. Never commit .dev.vars.
+ACCESS_DEV_BYPASS=1
+# LLM_API_KEY=
+# LLM_PROVIDER=openai
+# LLM_MODEL=gpt-4o-mini
+# LLM_BASE_URL=https://api.openai.com/v1
+# MAILERSEND_API_KEY=
+# CAL_WEBHOOK_SECRET=local-cal-secret
+# APOLLO_API_KEY=
+# CRUSTDATA_API_KEY=
