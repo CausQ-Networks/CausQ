@@ -93,6 +93,12 @@ Cloudflare aggressively caches CSS/JS. When you change `styles.css` or
 
 Dates use the project's clock (mid-2026).
 
+- **Prospecting dashboard visual redesign** (2026-12-31). `/prospecting` now
+  uses the causq.com Gojiberry tokens (Fustat/Inter/DM Mono, peach/coral,
+  logo lockup). Dashboard hero is a three.js pipeline with a 2D fallback.
+  Settings surfaces LLM quota, email, and Cal.com webhook health. Do not
+  merge until Worker upload is intended.
+
 - **Contact form Worker + prospecting Access hotfix** (2026-12-31). New
   `forms-worker/` bundle for `causq-forms` on `/api/contact*`, `/api/subscribe*`,
   `/api/apply*`, `/api/roles*` (apex and www). Zoho SMTP notify to

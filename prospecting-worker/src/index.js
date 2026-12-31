@@ -1,5 +1,5 @@
 import { requireAccess } from "./auth.js";
-import { completeJson } from "./llm.js";
+import { completeJson, readLlmStatus } from "./llm.js";
 import { emailProviderStatus, sendEmail, wrapOutreachHtml } from "./mail.js";
 import { randomSpacingMs, sleep } from "./smtp.js";
 import { draftMessages, scoreLead } from "./pipeline.js";
@@ -73,14 +73,16 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
 
   if (p === "/bootstrap" && method === "GET") {
     const seeded = await seedSampleData(env.DB, workspaceId, env);
-    return json({ ok: true, user: auth.email, workspace_id: workspaceId, seeded, config: publicConfig(env) }, 200, { origin });
+    return json({ ok: true, user: auth.email, workspace_id: workspaceId, seeded, config: await publicConfig(env, workspaceId) }, 200, { origin });
   }
   if (p === "/seed" && method === "POST") {
     const seeded = await seedSampleData(env.DB, workspaceId, env, { force: true });
     return json({ ok: true, ...seeded }, 200, { origin });
   }
   if (p === "/dashboard" && method === "GET") return json(await dashboard(env, workspaceId), 200, { origin });
-  if (p === "/providers" && method === "GET") return json({ ok: true, providers: listProviders(env) }, 200, { origin });
+  if (p === "/providers" && method === "GET") {
+    return json({ ok: true, providers: listProviders(env), status: await healthStatus(env, workspaceId) }, 200, { origin });
+  }
   if (p === "/icp" && method === "GET") return json({ ok: true, icp: await getIcp(env.DB, workspaceId) }, 200, { origin });
   if (p === "/icp" && method === "PUT") return json({ ok: true, icp: await saveIcp(env.DB, workspaceId, await request.json()) }, 200, { origin });
   if (p === "/icp/from-website" && method === "POST") {
@@ -174,10 +176,12 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
   return json({ ok: false, error: "not found" }, 404, { origin });
 }
 
-function publicConfig(env) {
+async function publicConfig(env, workspaceId) {
   const email = emailProviderStatus(env);
+  const llm = await readLlmStatus(env, workspaceId);
   return {
     llm: Boolean(env.LLM_API_KEY),
+    llm_status: llm,
     mailersend: Boolean(env.MAILERSEND_API_KEY),
     email_provider: email.provider,
     email_configured: email.configured,
@@ -190,6 +194,24 @@ function publicConfig(env) {
     booking_url: env.CAL_BOOKING_URL || "https://cal.com/causq/30min",
     llm_provider: env.LLM_PROVIDER || "openai",
     access_required: String(env.ACCESS_REQUIRED || "true") !== "false",
+  };
+}
+
+async function healthStatus(env, workspaceId) {
+  const config = await publicConfig(env, workspaceId);
+  return {
+    llm: config.llm_status,
+    email: {
+      provider: config.email_provider,
+      configured: config.email_configured,
+      mocked: config.email_mocked,
+      host: config.smtp_host,
+      user: config.smtp_user,
+    },
+    cal_webhook: {
+      configured: config.cal_webhook,
+      booking_url: config.booking_url,
+    },
   };
 }
 
@@ -447,7 +469,7 @@ async function insertMessage(db, workspaceId, lead, campaign, channel, kind, sub
 async function reviewQueue(db, workspaceId) {
   const { results } = await db
     .prepare(
-      `SELECT m.*, l.name AS lead_name, l.email, l.title, l.stage, l.linkedin_url, c.name AS company
+      `SELECT m.*, l.name AS lead_name, l.email, l.title, l.stage, l.linkedin_url, l.score, l.score_reason, c.name AS company
        FROM messages m
        JOIN leads l ON l.id = m.lead_id
        LEFT JOIN companies c ON c.id = l.company_id
@@ -456,7 +478,15 @@ async function reviewQueue(db, workspaceId) {
     )
     .bind(workspaceId)
     .all();
-  return results || [];
+  const messages = [];
+  for (const row of results || []) {
+    const { results: signals } = await db
+      .prepare("SELECT type, detail FROM signals WHERE workspace_id = ? AND lead_id = ?")
+      .bind(workspaceId, row.lead_id)
+      .all();
+    messages.push({ ...row, signals: signals || [] });
+  }
+  return messages;
 }
 
 async function approveMessage(env, workspaceId, messageId) {
@@ -673,7 +703,7 @@ async function dashboard(env, workspaceId) {
     stages,
     queue_count: queue.length,
     campaign,
-    config: publicConfig(env),
+    config: await publicConfig(env, workspaceId),
   };
 }
 

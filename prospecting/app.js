@@ -12,6 +12,8 @@ const state = {
   replies: [],
   campaign: null,
   providers: [],
+  status: null,
+  loading: true,
 };
 
 const titles = {
@@ -20,7 +22,11 @@ const titles = {
   leads: ["Lead sourcing", "People, companies, signals"],
   queue: ["Approve before send", "Review queue"],
   inbox: ["Replies", "Unified inbox"],
-  settings: ["Campaign", "Send mode and caps"],
+  settings: ["Campaign", "Send mode, caps, and health"],
+};
+
+const ICONS = {
+  check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>',
 };
 
 function isLocalHost() {
@@ -43,17 +49,35 @@ async function api(path, options = {}) {
   return data;
 }
 
+function toast(text, isError) {
+  const stack = document.getElementById("toastStack");
+  const el = document.createElement("div");
+  el.className = `toast${isError ? " error" : ""}`;
+  el.setAttribute("role", isError ? "alert" : "status");
+  el.textContent = text || "";
+  stack.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
 function banner(text, isError) {
   const el = document.getElementById("banner");
-  el.hidden = !text;
-  el.textContent = text || "";
-  el.style.borderColor = isError ? "#f0b4b4" : "";
+  if (!text) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  if (isError) {
+    el.hidden = false;
+    el.textContent = text;
+    return;
+  }
+  el.hidden = true;
+  toast(text, false);
 }
 
 function showBootError(err) {
   const el = document.getElementById("banner");
   el.hidden = false;
-  el.style.borderColor = "#f0b4b4";
   if (err && err.status === 401 && !isLocalHost()) {
     el.innerHTML =
       'Your sign-in expired. Reload to sign in again. <button class="btn small" type="button" id="btnReloadAuth">Reload</button>';
@@ -99,6 +123,8 @@ async function refresh() {
   state.replies = inbox.replies || [];
   state.campaign = campaign.campaign;
   state.providers = providers.providers || [];
+  state.status = providers.status || { llm: dash.config?.llm_status, email: dash.config, cal_webhook: { configured: dash.config?.cal_webhook } };
+  state.loading = false;
   const cfg = dash.config || {};
   document.getElementById("modePill").textContent = cfg.email_configured ? `Live ${cfg.email_provider || "email"}` : "Sample mode";
   render();
@@ -113,17 +139,69 @@ function render() {
   if (state.view === "settings") renderSettings();
 }
 
+function skeleton(root) {
+  root.innerHTML = `
+    <div class="card"><div class="skel" style="height:220px"></div></div>
+    <div class="kpis" style="margin-top:16px">${[1, 2, 3, 4, 5].map(() => `<div class="card"><div class="skel"></div></div>`).join("")}</div>
+  `;
+}
+
+function sparkline(values) {
+  const w = 120;
+  const h = 28;
+  const max = Math.max(1, ...values);
+  const pts = values.map((v, i) => {
+    const x = (i / Math.max(1, values.length - 1)) * w;
+    const y = h - (v / max) * (h - 4) - 2;
+    return `${x},${y}`;
+  }).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="#fa651e" stroke-width="2" points="${pts}"/></svg>`;
+}
+
+function weekTrend(leads, stage) {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    days.push(leads.filter((l) => l.stage === stage && String(l.updated_at || l.created_at || "").slice(0, 10) === key).length);
+  }
+  return days;
+}
+
+function onboarding() {
+  const icpDone = Boolean(state.icp && (state.icp.what_we_sell || state.icp.source_url));
+  const leadsDone = state.leads.length > 0;
+  const reviewDone = leadsDone && state.queue.length === 0 && ((state.dashboard?.stages?.contacted || 0) + (state.dashboard?.stages?.replied || 0) + (state.dashboard?.booked_this_week || 0) > 0);
+  const steps = [
+    [icpDone, "Set ICP", "Read the website and save who you sell to."],
+    [leadsDone, "Add leads", "Import a CSV or add people by hand."],
+    [reviewDone, "Review and send", "Approve drafts, then watch the week fill."],
+  ];
+  return `<div class="checklist">${steps.map((s, i) => `
+    <article class="card check${s[0] ? " done" : ""}">
+      <i>${s[0] ? ICONS.check : String(i + 1).padStart(2, "0")}</i>
+      <div><b>${s[1]}</b><span>${s[2]}</span></div>
+    </article>`).join("")}</div>`;
+}
+
 function renderDashboard() {
   const d = state.dashboard;
   const root = document.getElementById("view-dashboard");
-  if (!d) {
-    root.innerHTML = `<p class="muted">Loading dashboard…</p>`;
+  if (state.loading || !d) {
+    skeleton(root);
     return;
   }
   const days = weekDays(d.meetings || []);
+  const stages = d.stages || {};
   root.innerHTML = `
-    <div class="dash-grid">
-      <div class="glass constellation">
+    ${onboarding()}
+    <section class="hero">
+      <div class="hero-head">
+        <div>
+          <p class="kicker">Live pipeline</p>
+          <h2>Signal to booked</h2>
+        </div>
         <div class="legend">
           <span><i class="dot signal"></i>Signal</span>
           <span><i class="dot qualified"></i>Qualified</span>
@@ -131,9 +209,25 @@ function renderDashboard() {
           <span><i class="dot replied"></i>Replied</span>
           <span><i class="dot booked"></i>Booked</span>
         </div>
-        <canvas id="graph" width="980" height="500"></canvas>
       </div>
-      <div class="glass booker">
+      <div class="pipe-host" id="pipeHost"></div>
+      <div class="stage-counts">
+        ${["signal", "qualified", "contacted", "replied", "booked"].map((s) => `
+          <div><b>${s === "booked" ? (d.booked_this_week ?? stages.booked ?? 0) : (stages[s] || 0)}</b><span>${s}</span></div>
+        `).join("")}
+      </div>
+    </section>
+    <div class="kpis">
+      ${["signal", "qualified", "contacted", "replied", "booked"].map((s, i) => {
+        const value = s === "booked" ? (d.booked_this_week ?? stages.booked ?? 0) : (stages[s] || 0);
+        return `<article class="card kpi" style="animation-delay:${i * 40}ms"><b>${value}</b><span>${s}</span>${sparkline(weekTrend(d.leads || [], s === "booked" ? "booked" : s))}</article>`;
+      }).join("")}
+    </div>
+    <div class="dash-grid">
+      <div class="card constellation" id="fallbackHost" hidden>
+        <canvas id="graph" width="980" height="420"></canvas>
+      </div>
+      <div class="card booker">
         <div class="booker-head">
           <div>
             <p class="kicker">Auto-meeting booker</p>
@@ -143,39 +237,33 @@ function renderDashboard() {
           ${d.week_full ? `<span class="week-full">WEEK FULL</span>` : ""}
         </div>
         <div class="cal">
-          ${days
-            .map(
-              (day, i) => `
+          ${days.map((day) => `
             <div class="cal-col">
               <h3>${day.label}</h3>
-              ${
-                day.items.length
-                  ? day.items
-                      .map(
-                        (m) => `<div class="slot c${i}">
-                          <b>${formatSlot(m.start_at)}</b>
-                          <span>${escapeHtml(shortName(m.attendee_name || m.title))}</span>
-                        </div>`
-                      )
-                      .join("")
-                  : `<div class="slot empty">Open</div>`
-              }
-            </div>`
-            )
-            .join("")}
+              ${day.items.length
+                ? day.items.map((m) => `<div class="slot"><b>${formatSlot(m.start_at)}</b><span>${escapeHtml(shortName(m.attendee_name || m.title))}</span></div>`).join("")
+                : `<div class="slot empty">Open</div>`}
+            </div>`).join("")}
         </div>
       </div>
     </div>
-    <div class="stats">
-      ${["signal", "qualified", "contacted", "replied", "booked"]
-        .map((s) => {
-          const value = s === "booked" ? (d.booked_this_week ?? d.stages?.booked ?? 0) : (d.stages?.[s] || 0);
-          return `<div class="glass stat"><b>${value}</b><span>${s}</span></div>`;
-        })
-        .join("")}
-    </div>
   `;
-  drawGraph(d.leads || []);
+  mountVisual(d);
+}
+
+async function mountVisual(d) {
+  const host = document.getElementById("pipeHost");
+  const fallback = document.getElementById("fallbackHost");
+  try {
+    const mod = await import("./pipeline3d.js?v=20261231i");
+    const ok = await mod.mountPipeline(host, { leads: d.leads || [], stages: d.stages || {} });
+    if (!ok) throw new Error("webgl unavailable");
+  } catch (err) {
+    console.warn("3D pipeline unavailable, using 2D fallback", err && err.message ? err.message : err);
+    if (host) host.innerHTML = "";
+    if (fallback) fallback.hidden = false;
+    drawGraph(d.leads || []);
+  }
 }
 
 function weekDays(meetings) {
@@ -212,154 +300,48 @@ function drawGraph(leads) {
   const ctx = canvas.getContext("2d");
   const w = canvas.width;
   const h = canvas.height;
-  const colors = {
-    signal: "#38bdf8",
-    qualified: "#22d3ee",
-    contacted: "#818cf8",
-    replied: "#e879f9",
-    booked: "#34d399",
-  };
-  const stageLabel = {
-    signal: "Signal",
-    qualified: "Qualified",
-    contacted: "Contacted",
-    replied: "Replied",
-    booked: "Booked",
-  };
+  const colors = { signal: "#ffb089", qualified: "#fa651e", contacted: "#fb5e47", replied: "#ffc59e", booked: "#2f9e6b" };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const featured = pickFeatured(leads);
   const nodes = leads.map((lead, i) => {
     const golden = 2.399963;
     const radius = 46 + (i % 7) * 28 + Math.floor(i / 7) * 18;
     const angle = i * golden;
     return {
       lead,
-      featured: featured.has(lead.id),
       ox: w * 0.5 + Math.cos(angle) * radius * 1.55,
       oy: h * 0.52 + Math.sin(angle * 0.92) * radius * 0.92,
       phase: i * 0.7,
     };
   });
-  const ambient = Array.from({ length: 28 }, (_, i) => ({
-    ox: 36 + ((i * 97) % (w - 72)),
-    oy: 28 + ((i * 53) % (h - 56)),
-    phase: i * 0.45,
-    r: 2 + (i % 3),
-  }));
-
   let t = 0;
   function frame() {
     t += reduceMotion ? 0 : 0.01;
     ctx.clearRect(0, 0, w, h);
-
-    ambient.forEach((n) => {
-      const x = n.ox + Math.sin(t + n.phase) * 6;
-      const y = n.oy + Math.cos(t * 0.8 + n.phase) * 5;
+    nodes.forEach((n) => {
+      const x = n.ox + Math.sin(t + n.phase) * 8;
+      const y = n.oy + Math.cos(t * 0.85 + n.phase) * 7;
       ctx.beginPath();
-      ctx.fillStyle = "rgba(37, 111, 173, 0.28)";
-      ctx.arc(x, y, n.r, 0, Math.PI * 2);
+      ctx.fillStyle = colors[n.lead.stage] || "#fa651e";
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
       ctx.fill();
     });
-
-    const placed = nodes.map((n) => ({
-      ...n,
-      x: clamp(n.ox + Math.sin(t + n.phase) * 8, 28, w - 28),
-      y: clamp(n.oy + Math.cos(t * 0.85 + n.phase) * 7, 28, h - 28),
-    }));
-
-    ctx.lineWidth = 1;
-    for (let i = 0; i < placed.length; i++) {
-      const near = placed
-        .map((other, j) => ({ j, d: dist2(placed[i], other) }))
-        .filter((item) => item.j !== i)
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 3);
-      near.forEach((item) => {
-        if (item.j < i) return;
-        const other = placed[item.j];
-        ctx.strokeStyle = "rgba(37, 111, 173, 0.22)";
-        ctx.beginPath();
-        ctx.moveTo(placed[i].x, placed[i].y);
-        ctx.lineTo(other.x, other.y);
-        ctx.stroke();
-      });
-    }
-
-    placed.forEach((n, i) => {
-      const pulse = 1 + Math.sin(t * 2.4 + i) * 0.1;
-      const color = colors[n.lead.stage] || "#38bdf8";
-      ctx.beginPath();
-      ctx.fillStyle = color;
-      ctx.globalAlpha = 0.16;
-      ctx.arc(n.x, n.y, (n.featured ? 18 : 11) * pulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.fillStyle = color;
-      ctx.arc(n.x, n.y, n.featured ? 6.5 : 4, 0, Math.PI * 2);
-      ctx.fill();
-      if (n.featured) {
-        const labelW = 138;
-        const lx = Math.min(n.x + 12, w - labelW - 8);
-        const ly = Math.max(10, n.y - 22);
-        ctx.fillStyle = "rgba(255,255,255,0.92)";
-        ctx.strokeStyle = "rgba(213,220,228,0.9)";
-        roundRect(ctx, lx, ly, labelW, 40, 12);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#08192b";
-        ctx.font = "600 12px Instrument Sans, sans-serif";
-        ctx.fillText(shortName(n.lead.name), lx + 10, ly + 16);
-        ctx.fillStyle = "#6183a4";
-        ctx.font = "500 11px Instrument Sans, sans-serif";
-        ctx.fillText(`${stageLabel[n.lead.stage] || n.lead.stage} · ${(n.lead.title || "").slice(0, 14)}`, lx + 10, ly + 31);
-      }
-    });
-    if (state.view === "dashboard") requestAnimationFrame(frame);
+    if (state.view === "dashboard" && !reduceMotion) requestAnimationFrame(frame);
   }
   frame();
-}
-
-function pickFeatured(leads) {
-  const ranked = [...leads].sort((a, b) => {
-    const rank = { booked: 5, replied: 4, qualified: 3, contacted: 2, signal: 1 };
-    return (rank[b.stage] || 0) - (rank[a.stage] || 0) || (b.score || 0) - (a.score || 0);
-  });
-  return new Set(ranked.slice(0, 6).map((l) => l.id));
-}
-
-function dist2(a, b) {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  return dx * dx + dy * dy;
-}
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }
 
 function renderIcp() {
   const icp = state.icp || {};
   const root = document.getElementById("view-icp");
   root.innerHTML = `
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Read a website</h2>
       <p class="muted">The Worker fetches the page and drafts an editable ICP. Without an LLM key it uses a CausQ sample profile.</p>
       <label>Website URL</label>
       <input id="icpUrl" value="${escapeHtml(icp.source_url || "https://causq.com")}" />
       <div class="actions"><button class="btn" id="btnIcp">Generate ICP</button></div>
     </div>
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Editable ICP</h2>
       <label>What we sell</label>
       <textarea id="what">${escapeHtml(icp.what_we_sell || "")}</textarea>
@@ -377,17 +359,17 @@ function renderIcp() {
       <textarea id="signals">${escapeHtml((icp.buying_signals || []).join("\n"))}</textarea>
       <label>Value props</label>
       <textarea id="props">${escapeHtml((icp.value_props || []).join("\n"))}</textarea>
-      <div class="actions"><button class="btn teal" id="btnSaveIcp">Save ICP</button></div>
+      <div class="actions"><button class="btn coral" id="btnSaveIcp">Save ICP</button></div>
     </div>
   `;
   document.getElementById("btnIcp").onclick = async () => {
     try {
-      banner("Reading website…");
+      toast("Reading website…");
       await api("/icp/from-website", { method: "POST", body: JSON.stringify({ url: document.getElementById("icpUrl").value }) });
       await refresh();
-      banner("ICP updated from the website.");
+      toast("ICP updated from the website.");
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
   document.getElementById("btnSaveIcp").onclick = async () => {
@@ -407,9 +389,9 @@ function renderIcp() {
         }),
       });
       await refresh();
-      banner("ICP saved.");
+      toast("ICP saved.");
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
 }
@@ -417,7 +399,7 @@ function renderIcp() {
 function renderLeads() {
   const root = document.getElementById("view-leads");
   root.innerHTML = `
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Add a lead</h2>
       <div class="row">
         <div><label>Name</label><input id="ln" /></div>
@@ -445,32 +427,27 @@ function renderLeads() {
         <button class="btn ghost" id="btnDraft">Draft messages</button>
       </div>
     </div>
-    <div class="glass panel">
+    <div class="card panel">
       <h2>CSV import</h2>
       <p class="muted">Columns: name, email, title, company, industry, location, linkedin, signals</p>
       <textarea id="csv" placeholder="name,email,title,company,signals&#10;Ada Lovelace,ada@example.com,CISO,Example Co,hiring|job_change"></textarea>
-      <div class="actions"><button class="btn teal" id="btnCsv">Import CSV</button></div>
+      <div class="actions"><button class="btn coral" id="btnCsv">Import CSV</button></div>
     </div>
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Providers</h2>
-      <p class="muted">${state.providers
-        .map((p) => `${p.name}: ${p.ready ? "ready" : "stub, waiting on secret"}`)
-        .join(" · ")}</p>
+      <p class="muted">${state.providers.map((p) => `${p.name}: ${p.ready ? "ready" : "stub, waiting on secret"}`).join(" · ")}</p>
+      ${state.leads.length ? `
       <table class="table">
         <thead><tr><th>Lead</th><th>Stage</th><th>Score</th><th>Signals</th></tr></thead>
         <tbody>
-          ${state.leads
-            .map(
-              (l) => `<tr>
-                <td><b>${escapeHtml(l.name)}</b><div class="muted">${escapeHtml(l.title || "")} · ${escapeHtml(l.company || "")}<br>${escapeHtml(l.email || "")}</div></td>
-                <td><span class="stage">${escapeHtml(l.stage)}</span></td>
-                <td><div class="score">${l.score ?? "–"}</div><div class="muted">${escapeHtml(l.score_reason || "")}</div></td>
-                <td>${(l.signals || []).map((s) => escapeHtml(s.type)).join(", ") || "–"}</td>
-              </tr>`
-            )
-            .join("")}
+          ${state.leads.map((l) => `<tr>
+            <td><b>${escapeHtml(l.name)}</b><div class="muted">${escapeHtml(l.title || "")} · ${escapeHtml(l.company || "")}<br>${escapeHtml(l.email || "")}</div></td>
+            <td><span class="stage">${escapeHtml(l.stage)}</span></td>
+            <td><div class="score">${l.score ?? "n/a"}</div><div class="muted">${escapeHtml(l.score_reason || "")}</div></td>
+            <td>${(l.signals || []).map((s) => `<span class="chip">${escapeHtml(s.type)}</span>`).join("") || "n/a"}</td>
+          </tr>`).join("")}
         </tbody>
-      </table>
+      </table>` : `<div class="empty">No leads yet. Add one above or import a CSV.</div>`}
     </div>
   `;
   document.getElementById("btnAdd").onclick = async () => {
@@ -487,18 +464,18 @@ function renderLeads() {
         }),
       });
       await refresh();
-      banner("Lead added.");
+      toast("Lead added.");
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
   document.getElementById("btnCsv").onclick = async () => {
     try {
       const res = await api("/leads/import", { method: "POST", body: JSON.stringify({ csv: document.getElementById("csv").value }) });
       await refresh();
-      banner(`Imported ${res.imported} leads.`);
+      toast(`Imported ${res.imported} leads.`);
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
   document.getElementById("btnScore").onclick = () => runAction("/score", "Scoring complete.");
@@ -508,32 +485,32 @@ function renderLeads() {
 function renderQueue() {
   const root = document.getElementById("view-queue");
   if (!state.queue.length) {
-    root.innerHTML = `<div class="glass panel"><h2>Review queue</h2><p class="muted">No messages waiting. Score leads, then draft messages.</p></div>`;
+    root.innerHTML = `<div class="card empty"><h2>Review queue</h2><p>No messages waiting. Score leads, then draft messages.</p></div>`;
     return;
   }
-  root.innerHTML = state.queue
-    .map(
-      (m) => `
-      <article class="glass queue-card" data-id="${m.id}">
-        <p class="kicker">${escapeHtml(m.channel)} · ${escapeHtml(m.kind)}</p>
-        <h3>${escapeHtml(m.lead_name)} · ${escapeHtml(m.company || "")}</h3>
-        <p class="muted">${escapeHtml(m.title || "")} · ${escapeHtml(m.email || "no email")}</p>
-        ${m.channel === "email" ? `<label>Subject</label><input data-field="subject" value="${escapeHtml(m.subject || "")}" />` : ""}
-        <label>Message</label>
-        <textarea data-field="body">${escapeHtml(m.body || "")}</textarea>
-        <div class="actions">
-          ${
-            m.channel === "linkedin"
-              ? `<button class="btn ghost" data-act="copy">Copy LinkedIn draft</button>
-                 <button class="btn" data-act="mark">Mark as sent</button>`
-              : `<button class="btn teal" data-act="approve">Approve and send</button>`
-          }
-          <button class="btn ghost" data-act="save">Save edits</button>
-          <button class="btn ghost" data-act="reject">Reject</button>
+  root.innerHTML = state.queue.map((m) => `
+    <article class="card queue-card" data-id="${m.id}">
+      <div class="queue-head">
+        <div>
+          <p class="kicker">${escapeHtml(m.channel)} · ${escapeHtml(m.kind)}</p>
+          <h3>${escapeHtml(m.lead_name)} · ${escapeHtml(m.company || "")}</h3>
+          <p class="muted">${escapeHtml(m.title || "")} · ${escapeHtml(m.email || "no email")}</p>
         </div>
-      </article>`
-    )
-    .join("");
+        <span class="score">${m.score ?? "n/a"}</span>
+      </div>
+      <div class="chips">${(m.signals || []).map((s) => `<span class="chip">${escapeHtml(s.type)}</span>`).join("")}</div>
+      ${m.channel === "email" ? `<label>Subject</label><input data-field="subject" value="${escapeHtml(m.subject || "")}" />` : ""}
+      <label>Message</label>
+      <textarea data-field="body">${escapeHtml(m.body || "")}</textarea>
+      <div class="actions">
+        ${m.channel === "linkedin"
+          ? `<button class="btn ghost" data-act="copy">Copy LinkedIn draft</button>
+             <button class="btn" data-act="mark">Mark as sent</button>`
+          : `<button class="btn coral" data-act="approve">Approve and send</button>`}
+        <button class="btn ghost" data-act="save">Save edits</button>
+        <button class="btn ghost" data-act="reject">Skip</button>
+      </div>
+    </article>`).join("");
   root.querySelectorAll(".queue-card").forEach((card) => {
     const id = card.dataset.id;
     card.querySelector("[data-act=save]").onclick = () => saveMessage(card, id);
@@ -543,12 +520,12 @@ function renderQueue() {
     if (copy) {
       copy.onclick = async () => {
         await navigator.clipboard.writeText(card.querySelector("[data-field=body]").value);
-        banner("LinkedIn draft copied. Send it yourself, then mark as sent.");
+        toast("LinkedIn draft copied. Send it yourself, then mark as sent.");
       };
     }
     const mark = card.querySelector("[data-act=mark]");
     if (mark) mark.onclick = () => runAction(`/messages/${id}/mark-sent`, "LinkedIn message marked as sent.");
-    card.querySelector("[data-act=reject]").onclick = () => runAction(`/messages/${id}/reject`, "Draft rejected.");
+    card.querySelector("[data-act=reject]").onclick = () => runAction(`/messages/${id}/reject`, "Draft skipped.");
   });
 }
 
@@ -561,13 +538,13 @@ async function saveMessage(card, id) {
       body: card.querySelector("[data-field=body]").value,
     }),
   });
-  banner("Draft saved.");
+  toast("Draft saved.");
 }
 
 function renderInbox() {
   const root = document.getElementById("view-inbox");
   root.innerHTML = `
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Log a reply</h2>
       <label>Lead</label>
       <select id="replyLead">${state.leads.map((l) => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("")}</select>
@@ -575,30 +552,24 @@ function renderInbox() {
       <textarea id="replyBody"></textarea>
       <div class="actions"><button class="btn" id="btnReply">Log reply</button></div>
     </div>
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Inbox</h2>
-      ${
-        state.replies.length
-          ? state.replies
-              .map(
-                (r) => `<article class="queue-card"><b>${escapeHtml(r.lead_name)}</b><p>${escapeHtml(r.body)}</p><p class="muted">${escapeHtml(r.received_at)}</p></article>`
-              )
-              .join("")
-          : `<p class="muted">No replies logged yet.</p>`
-      }
+      ${state.replies.length
+        ? state.replies.map((r) => `<article class="queue-card"><b>${escapeHtml(r.lead_name)}</b><p>${escapeHtml(r.body)}</p><p class="muted">${escapeHtml(r.received_at)}</p></article>`).join("")
+        : `<p class="muted">No replies logged yet.</p>`}
     </div>
-    <div class="glass panel">
+    <div class="card panel">
       <h2>Mock a Cal.com booking</h2>
       <p class="muted">Use this locally. Production bookings arrive on the Cal.com webhook.</p>
       <label>Lead</label>
       <select id="bookLead">${state.leads.map((l) => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("")}</select>
-      <div class="actions"><button class="btn teal" id="btnBook">Mark booked</button></div>
+      <div class="actions"><button class="btn coral" id="btnBook">Mark booked</button></div>
     </div>
   `;
   document.getElementById("btnReply").onclick = async () => {
     const leadId = document.getElementById("replyLead").value;
     if (!leadId) {
-      banner("Add a lead before logging a reply.", true);
+      toast("Add a lead before logging a reply.", true);
       return;
     }
     try {
@@ -607,15 +578,15 @@ function renderInbox() {
         body: JSON.stringify({ lead_id: leadId, body: document.getElementById("replyBody").value }),
       });
       await refresh();
-      banner("Reply logged.");
+      toast("Reply logged.");
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
   document.getElementById("btnBook").onclick = async () => {
     const lead = state.leads.find((l) => l.id === document.getElementById("bookLead").value);
     if (!lead) {
-      banner("Add a lead before marking a booking.", true);
+      toast("Add a lead before marking a booking.", true);
       return;
     }
     const start = new Date();
@@ -633,26 +604,44 @@ function renderInbox() {
       });
       await refresh();
       setView("dashboard");
-      banner("Mock booking is on the dashboard.");
+      toast("Mock booking is on the dashboard.");
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
+}
+
+function llmCopy(status) {
+  const s = status || {};
+  if (s.state === "quota") return { cls: "warn", title: "AI credits exhausted. Add OpenAI credits.", detail: s.message };
+  if (s.state === "rate_limit") return { cls: "warn", title: "AI rate limited", detail: s.message };
+  if (s.state === "missing") return { cls: "warn", title: "LLM key missing", detail: s.message || "Sample scoring is on." };
+  if (s.state === "error") return { cls: "warn", title: "LLM error", detail: s.message };
+  return { cls: "ok", title: "LLM ready", detail: s.message || "Key is set." };
 }
 
 function renderSettings() {
   const c = state.campaign || {};
   const cfg = state.dashboard?.config || {};
+  const status = state.status || {};
+  const llm = llmCopy(status.llm || cfg.llm_status);
+  const emailOk = Boolean(cfg.email_configured);
+  const calOk = Boolean(cfg.cal_webhook);
   const root = document.getElementById("view-settings");
   const providerLine = cfg.email_mocked
     ? `${cfg.email_provider || "zoho_smtp"} (mocked until SMTP_PASSWORD is set)`
     : `${cfg.email_provider || "zoho_smtp"} via ${cfg.smtp_user || "hello@causq.com"} @ ${cfg.smtp_host || "smtp.zoho.in"}:${cfg.smtp_port || 465}`;
   root.innerHTML = `
-    <div class="glass panel">
+    <div class="status-grid">
+      <article class="card status-card ${llm.cls}"><b>${escapeHtml(llm.title)}</b><p class="muted">${escapeHtml(llm.detail || "")}</p></article>
+      <article class="card status-card ${emailOk ? "ok" : "warn"}"><b>${emailOk ? "Email live" : "Email mocked"}</b><p class="muted">${escapeHtml(providerLine)}</p></article>
+      <article class="card status-card ${calOk ? "ok" : "warn"}"><b>${calOk ? "Cal.com webhook ready" : "Cal.com webhook secret missing"}</b><p class="muted">${escapeHtml(cfg.booking_url || "https://cal.com/causq/30min")}</p></article>
+    </div>
+    <div class="card panel" style="margin-top:16px">
       <h2>Campaign settings</h2>
       <p><b>Email provider:</b> ${escapeHtml(providerLine)}</p>
       <p class="muted">Test sends go to ${escapeHtml(cfg.notify_email || "hello@causq.com")}.</p>
-      <div class="actions"><button class="btn teal" id="btnTestMail">Send test email to myself</button></div>
+      <div class="actions"><button class="btn coral" id="btnTestMail">Send test email to myself</button></div>
       <label>Name</label>
       <input id="cname" value="${escapeHtml(c.name || "")}" />
       <label>Daily email cap</label>
@@ -668,9 +657,9 @@ function renderSettings() {
     try {
       const res = await api("/settings/test-email", { method: "POST", body: "{}" });
       if (!res.ok) throw new Error(res.error || "test send failed");
-      banner(res.mocked ? `Test email mocked to ${res.to}. Set SMTP_PASSWORD to send for real.` : `Test email sent to ${res.to}.`);
+      toast(res.mocked ? `Test email mocked to ${res.to}. Set SMTP_PASSWORD to send for real.` : `Test email sent to ${res.to}.`);
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
   document.getElementById("btnCamp").onclick = async () => {
@@ -685,9 +674,9 @@ function renderSettings() {
         }),
       });
       await refresh();
-      banner("Campaign settings saved.");
+      toast("Campaign settings saved.");
     } catch (err) {
-      banner(err.message, true);
+      toast(err.message, true);
     }
   };
 }
@@ -697,9 +686,9 @@ async function approveEmail(id) {
     const res = await api(`/messages/${id}/approve`, { method: "POST", body: "{}" });
     await refresh();
     if (!res.ok) throw new Error(res.error || "send failed");
-    banner(res.mocked ? "Send mocked. SMTP_PASSWORD is not set." : "Email sent.");
+    toast(res.mocked ? "Send mocked. SMTP_PASSWORD is not set." : "Email sent.");
   } catch (err) {
-    banner(err.message, true);
+    toast(err.message, true);
   }
 }
 
@@ -707,9 +696,9 @@ async function runAction(path, okText) {
   try {
     await api(path, { method: "POST", body: "{}" });
     await refresh();
-    banner(okText);
+    toast(okText);
   } catch (err) {
-    banner(err.message, true);
+    toast(err.message, true);
   }
 }
 
@@ -729,28 +718,31 @@ document.getElementById("btnSeed").onclick = async () => {
   try {
     await api("/seed", { method: "POST", body: "{}" });
     await refresh();
-    banner("Sample workspace is ready.");
+    toast("Sample workspace is ready.");
   } catch (err) {
-    banner(err.message, true);
+    toast(err.message, true);
   }
 };
 document.getElementById("btnFlow").onclick = async () => {
   try {
-    banner("Running website to ICP to scoring to draft to mocked send to booking…");
+    toast("Running website to ICP to scoring to draft to mocked send to booking…");
     await api("/demo/run-flow", { method: "POST", body: "{}" });
     await refresh();
     setView("dashboard");
-    banner("Demo flow finished. Check the review queue and the week calendar.");
+    toast("Demo flow finished. Check the review queue and the week calendar.");
   } catch (err) {
-    banner(err.message, true);
+    toast(err.message, true);
   }
 };
+
+skeleton(document.getElementById("view-dashboard"));
 
 (async function boot() {
   try {
     await api("/bootstrap");
     await refresh();
   } catch (err) {
+    state.loading = false;
     showBootError(err);
   }
 })();

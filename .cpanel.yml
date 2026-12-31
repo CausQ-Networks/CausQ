@@ -49,6 +49,7 @@ deployment:
     - /bin/cp -f prospecting/index.html $DEPLOYPATH/prospecting/
     - /bin/cp -f prospecting/app.css $DEPLOYPATH/prospecting/
     - /bin/cp -f prospecting/app.js $DEPLOYPATH/prospecting/
+    - /bin/cp -f prospecting/pipeline3d.js $DEPLOYPATH/prospecting/
     - /bin/cp -f sitemap.xml $DEPLOYPATH
     - /bin/cp -f robots.txt $DEPLOYPATH
     - /bin/cp -f llms.txt $DEPLOYPATH
