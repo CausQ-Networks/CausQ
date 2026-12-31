@@ -101,7 +101,7 @@ jobs:
             body="$(curl -kfsS --resolve "causq.com:443:${origin_ip}" "https://causq.com/" || true)"
             code="$(curl -ks -o /dev/null -w '%{http_code}' --resolve "causq.com:443:${origin_ip}" "https://causq.com/" || true)"
             echo "attempt $i: origin homepage -> HTTP $code"
-            if [ "$code" = "200" ] && printf '%s' "$body" | grep -q 'glass-scene.js' && printf '%s' "$body" | grep -q 'hero-poster.avif'; then
+            if [ "$code" = "200" ] && printf '%s' "$body" | grep -q 'gj-hero' && printf '%s' "$body" | grep -q 'assets/css/gj.css'; then
               echo "Homepage contains the redesign markers."
               exit 0
             fi
