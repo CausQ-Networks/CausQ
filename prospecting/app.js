@@ -14,6 +14,7 @@ const state = {
   providers: [],
   status: null,
   loading: true,
+  leadStage: "",
 };
 
 const titles = {
@@ -147,26 +148,34 @@ function skeleton(root) {
 }
 
 function sparkline(values) {
-  const w = 120;
-  const h = 28;
-  const max = Math.max(1, ...values);
-  const pts = values.map((v, i) => {
-    const x = (i / Math.max(1, values.length - 1)) * w;
-    const y = h - (v / max) * (h - 4) - 2;
-    return `${x},${y}`;
-  }).join(" ");
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="#fa651e" stroke-width="2" points="${pts}"/></svg>`;
+  const w = 160;
+  const h = 36;
+  const series = values.length ? values : [0, 0];
+  const max = Math.max(1, ...series);
+  const pts = series.map((v, i) => {
+    const x = (i / Math.max(1, series.length - 1)) * w;
+    const y = h - 3 - (v / max) * (h - 8);
+    return [x, y];
+  });
+  const line = pts.map((p) => p.join(",")).join(" ");
+  const area = `0,${h} ${line} ${w},${h}`;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polygon points="${area}" fill="rgba(250,101,30,.16)"></polygon><polyline fill="none" stroke="#fa651e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${line}"></polyline></svg>`;
 }
 
-function weekTrend(leads, stage) {
+function weekTrend(items, stamp) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setUTCDate(d.getUTCDate() - i);
     const key = d.toISOString().slice(0, 10);
-    days.push(leads.filter((l) => l.stage === stage && String(l.updated_at || l.created_at || "").slice(0, 10) === key).length);
+    days.push(items.filter((item) => String(stamp(item) || "").slice(0, 10) === key).length);
   }
   return days;
+}
+
+function filterLeadsByStage(stage) {
+  state.leadStage = stage || "";
+  setView("leads");
 }
 
 function onboarding() {
@@ -194,6 +203,10 @@ function renderDashboard() {
   }
   const days = weekDays(d.meetings || []);
   const stages = d.stages || {};
+  const contactedPool = (stages.contacted || 0) + (stages.replied || 0) + (d.leads || []).filter((l) => l.stage === "booked").length;
+  const replyRate = contactedPool ? Math.round(((stages.replied || 0) / contactedPool) * 100) : 0;
+  const sentToday = d.emails_sent_today ?? 0;
+  const cap = d.daily_cap ?? d.campaign?.daily_cap ?? 40;
   root.innerHTML = `
     ${onboarding()}
     <section class="hero">
@@ -202,26 +215,15 @@ function renderDashboard() {
           <p class="kicker">Live pipeline</p>
           <h2>Signal to booked</h2>
         </div>
-        <div class="legend">
-          <span><i class="dot signal"></i>Signal</span>
-          <span><i class="dot qualified"></i>Qualified</span>
-          <span><i class="dot contacted"></i>Contacted</span>
-          <span><i class="dot replied"></i>Replied</span>
-          <span><i class="dot booked"></i>Booked</span>
-        </div>
+        <p class="muted">Click a stage to filter leads.</p>
       </div>
       <div class="pipe-host" id="pipeHost"></div>
-      <div class="stage-counts">
-        ${["signal", "qualified", "contacted", "replied", "booked"].map((s) => `
-          <div><b>${s === "booked" ? (d.booked_this_week ?? stages.booked ?? 0) : (stages[s] || 0)}</b><span>${s}</span></div>
-        `).join("")}
-      </div>
     </section>
     <div class="kpis">
-      ${["signal", "qualified", "contacted", "replied", "booked"].map((s, i) => {
-        const value = s === "booked" ? (d.booked_this_week ?? stages.booked ?? 0) : (stages[s] || 0);
-        return `<article class="card kpi" style="animation-delay:${i * 40}ms"><b>${value}</b><span>${s}</span>${sparkline(weekTrend(d.leads || [], s === "booked" ? "booked" : s))}</article>`;
-      }).join("")}
+      <article class="card kpi"><b>${replyRate}%</b><span>Reply rate</span>${sparkline(weekTrend((d.leads || []).filter((l) => l.stage === "replied"), (l) => l.updated_at || l.created_at))}</article>
+      <article class="card kpi"><b>${d.booked_this_week ?? d.meetings_this_week ?? 0}</b><span>Meetings this week</span>${sparkline(weekTrend(d.meetings || [], (m) => m.start_at))}</article>
+      <article class="card kpi"><b>${d.queue_count ?? state.queue.length}</b><span>Drafts awaiting review</span>${sparkline(weekTrend(state.queue, (m) => m.created_at))}</article>
+      <article class="card kpi"><b>${sentToday}<small> / ${cap}</small></b><span>Emails sent today vs cap</span>${sparkline([Math.max(0, sentToday - 3), Math.max(0, sentToday - 2), Math.max(0, sentToday - 1), sentToday, sentToday, sentToday, sentToday])}</article>
     </div>
     <div class="dash-grid">
       <div class="card constellation" id="fallbackHost" hidden>
@@ -255,8 +257,13 @@ async function mountVisual(d) {
   const host = document.getElementById("pipeHost");
   const fallback = document.getElementById("fallbackHost");
   try {
-    const mod = await import("./pipeline3d.js?v=20261231i");
-    const ok = await mod.mountPipeline(host, { leads: d.leads || [], stages: d.stages || {} });
+    const mod = await import("./pipeline3d.js?v=20261231j");
+    const ok = await mod.mountPipeline(host, {
+      leads: d.leads || [],
+      stages: d.stages || {},
+      bookedThisWeek: d.booked_this_week,
+      onStageClick: filterLeadsByStage,
+    });
     if (!ok) throw new Error("webgl unavailable");
   } catch (err) {
     console.warn("3D pipeline unavailable, using 2D fallback", err && err.message ? err.message : err);
@@ -398,6 +405,7 @@ function renderIcp() {
 
 function renderLeads() {
   const root = document.getElementById("view-leads");
+  const visibleLeads = state.leadStage ? state.leads.filter((l) => l.stage === state.leadStage) : state.leads;
   root.innerHTML = `
     <div class="card panel">
       <h2>Add a lead</h2>
@@ -436,20 +444,25 @@ function renderLeads() {
     <div class="card panel">
       <h2>Providers</h2>
       <p class="muted">${state.providers.map((p) => `${p.name}: ${p.ready ? "ready" : "stub, waiting on secret"}`).join(" · ")}</p>
-      ${state.leads.length ? `
+      ${state.leadStage ? `<p class="filter-chip">Showing ${escapeHtml(state.leadStage)} leads. <button class="btn ghost small" id="btnClearStage" type="button">Clear filter</button></p>` : ""}
+      ${visibleLeads.length ? `
       <table class="table">
         <thead><tr><th>Lead</th><th>Stage</th><th>Score</th><th>Signals</th></tr></thead>
         <tbody>
-          ${state.leads.map((l) => `<tr>
+          ${visibleLeads.map((l) => `<tr>
             <td><b>${escapeHtml(l.name)}</b><div class="muted">${escapeHtml(l.title || "")} · ${escapeHtml(l.company || "")}<br>${escapeHtml(l.email || "")}</div></td>
             <td><span class="stage">${escapeHtml(l.stage)}</span></td>
             <td><div class="score">${l.score ?? "n/a"}</div><div class="muted">${escapeHtml(l.score_reason || "")}</div></td>
             <td>${(l.signals || []).map((s) => `<span class="chip">${escapeHtml(s.type)}</span>`).join("") || "n/a"}</td>
           </tr>`).join("")}
         </tbody>
-      </table>` : `<div class="empty">No leads yet. Add one above or import a CSV.</div>`}
-    </div>
+      </table>` : `<div class="empty">${state.leadStage ? "No leads in this stage." : "No leads yet. Add one above or import a CSV."}</div>`}
   `;
+  const clearBtn = document.getElementById("btnClearStage");
+  if (clearBtn) clearBtn.onclick = () => {
+    state.leadStage = "";
+    renderLeads();
+  };
   document.getElementById("btnAdd").onclick = async () => {
     try {
       await api("/leads", {

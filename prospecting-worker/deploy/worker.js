@@ -2036,6 +2036,9 @@ async function dashboard(env, workspaceId) {
   for (const lead of leads) stages[lead.stage] = (stages[lead.stage] || 0) + 1;
   const bookedThisWeek = weekMeetings.length;
   stages.booked = bookedThisWeek;
+  const sentToday = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM send_log WHERE workspace_id = ? AND day = ? AND status IN ('sent','mocked')"
+  ).bind(workspaceId, dayKey()).first();
   return {
     ok: true,
     workspace_id: workspaceId,
@@ -2046,6 +2049,8 @@ async function dashboard(env, workspaceId) {
     leads,
     stages,
     queue_count: queue.length,
+    emails_sent_today: Number(sentToday?.n || 0),
+    daily_cap: Number(campaign?.daily_cap || env.DAILY_SEND_CAP || 40),
     campaign,
     config: await publicConfig(env, workspaceId)
   };

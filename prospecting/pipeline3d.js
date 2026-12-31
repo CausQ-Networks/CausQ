@@ -1,7 +1,9 @@
-const THREE_URL = "three";
-const BLOOM_URL = "three/addons/postprocessing/UnrealBloomPass.js";
-const COMPOSER_URL = "three/addons/postprocessing/EffectComposer.js";
-const RENDER_URL = "three/addons/postprocessing/RenderPass.js";
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 
 const STAGES = [
   { id: "signal", label: "Signal", color: 0xe8895a },
@@ -26,13 +28,6 @@ export async function mountPipeline(host, payload) {
   disposePipeline();
   if (!host || !webglAvailable()) return false;
 
-  const THREE = await import(THREE_URL);
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }] = await Promise.all([
-    import(COMPOSER_URL),
-    import(RENDER_URL),
-    import(BLOOM_URL),
-  ]);
-
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canvas = document.createElement("canvas");
   canvas.id = "pipeline3d";
@@ -45,88 +40,178 @@ export async function mountPipeline(host, payload) {
   tooltip.hidden = true;
   host.appendChild(tooltip);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0xfff7f2, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xfff7f2);
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
-  camera.position.set(0, 3.1, 8.4);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
+  camera.position.set(0, 1.9, 7.15);
 
-  scene.add(new THREE.AmbientLight(0xfff4ee, 0.95));
-  const key = new THREE.DirectionalLight(0xffe0cc, 1.15);
-  key.position.set(4, 8, 6);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  scene.add(new THREE.HemisphereLight(0xfff6ef, 0xf0d2c0, 0.85));
+  const key = new THREE.DirectionalLight(0xffe6d4, 1.35);
+  key.position.set(3.4, 6.2, 4.2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 18;
+  key.shadow.camera.left = -8;
+  key.shadow.camera.right = 8;
+  key.shadow.camera.top = 6;
+  key.shadow.camera.bottom = -6;
   scene.add(key);
-  const fill = new THREE.PointLight(0xfa651e, 8, 24);
-  fill.position.set(-3, 3, 4);
+  const fill = new THREE.PointLight(0xfa651e, 4.5, 16);
+  fill.position.set(-2.4, 2.2, 3.2);
   scene.add(fill);
 
-  const stageX = STAGES.map((_, i) => -6 + i * 3);
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(9.5, 48),
+    new THREE.ShadowMaterial({ opacity: 0.16 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const stagePoints = STAGES.map((_, i) => {
+    const t = i / 4;
+    return new THREE.Vector3(-4.35 + t * 8.7, 0.18 + Math.sin(t * Math.PI) * 0.18, Math.sin(t * Math.PI) * 0.42);
+  });
+  const curve = new THREE.CatmullRomCurve3(stagePoints, false, "catmullrom", 0.35);
+  const track = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 120, 0.035, 10, false),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfa651e,
+      emissive: 0xfa651e,
+      emissiveIntensity: 0.35,
+      roughness: 0.25,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.85,
+    })
+  );
+  scene.add(track);
+
+  const labelRenderer = new CSS2DRenderer();
+  labelRenderer.domElement.className = "pipe-labels";
+  host.appendChild(labelRenderer.domElement);
+
+  const stagesMeta = payload.stages || {};
+  const leads = payload.leads || [];
   const stageMeshes = [];
   STAGES.forEach((stage, i) => {
-    const geo = new THREE.CylinderGeometry(0.72 - i * 0.06, 0.92 - i * 0.05, 0.28, 32);
-    const mat = new THREE.MeshStandardMaterial({
-      color: stage.color,
-      roughness: 0.35,
-      metalness: 0.08,
-      emissive: stage.color,
-      emissiveIntensity: 0.18,
+    const pos = stagePoints[i];
+    const glass = new THREE.MeshPhysicalMaterial({
+      color: 0xffe4d4,
+      roughness: 0.18,
+      metalness: 0.04,
+      transmission: 0.42,
+      thickness: 0.7,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+      ior: 1.45,
+      transparent: true,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(stageX[i], 0, 0);
-    mesh.userData = { stage: stage.id, label: stage.label };
-    scene.add(mesh);
-    stageMeshes.push(mesh);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.5, 40), glass);
+    pedestal.position.copy(pos);
+    pedestal.castShadow = true;
+    pedestal.receiveShadow = true;
+    pedestal.userData = { stage: stage.id, kind: "stage" };
+    scene.add(pedestal);
+    stageMeshes.push(pedestal);
 
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.05 - i * 0.05, 0.035, 12, 48),
-      new THREE.MeshBasicMaterial({ color: stage.color, transparent: true, opacity: 0.55 })
-    );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(stageX[i], 0.02, 0);
-    scene.add(ring);
-  });
-
-  const curve = new THREE.CatmullRomCurve3(
-    stageX.map((x, i) => new THREE.Vector3(x, 0.55 + Math.sin(i) * 0.12, 0))
-  );
-  const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 80, 0.055, 8, false),
-    new THREE.MeshBasicMaterial({ color: 0xfa651e, transparent: true, opacity: 0.7 })
-  );
-  scene.add(tube);
-
-  const leads = payload.leads || [];
-  const particles = [];
-  leads.forEach((lead, i) => {
-    const stageIndex = Math.max(0, STAGES.findIndex((s) => s.id === lead.stage));
-    const color = STAGES[stageIndex].color;
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16 + ((lead.score || 40) / 320), 18, 18),
-      new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.45,
-        roughness: 0.25,
+      new THREE.TorusGeometry(0.74, 0.034, 12, 48),
+      new THREE.MeshPhysicalMaterial({
+        color: stage.color,
+        emissive: stage.color,
+        emissiveIntensity: 0.28,
+        roughness: 0.2,
+        metalness: 0.1,
+        clearcoat: 0.8,
       })
     );
-    const lane = ((i % 5) - 2) * 0.34;
-    mesh.position.set(stageX[stageIndex] + ((i % 3) - 1) * 0.16, 0.62 + (i % 4) * 0.14, lane);
-    mesh.userData = { lead, stageIndex, lane, phase: i * 0.37 };
-    scene.add(mesh);
-    particles.push(mesh);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(pos.x, pos.y + 0.18, pos.z);
+    ring.userData = { stage: stage.id, kind: "stage" };
+    scene.add(ring);
+    stageMeshes.push(ring);
+
+    const count = stage.id === "booked"
+      ? (payload.bookedThisWeek ?? stagesMeta.booked ?? leads.filter((l) => l.stage === "booked").length)
+      : (stagesMeta[stage.id] ?? leads.filter((l) => l.stage === stage.id).length);
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "pipe-label";
+    label.dataset.stage = stage.id;
+    label.innerHTML = `<b>${count}</b><span>${stage.label}</span>`;
+    label.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (typeof payload.onStageClick === "function") payload.onStageClick(stage.id);
+    });
+    const labelObj = new CSS2DObject(label);
+    labelObj.position.set(pos.x, pos.y + 0.92, pos.z);
+    scene.add(labelObj);
   });
+
+  const orbLeads = leads.slice(0, 48);
+  const orbGeo = new THREE.SphereGeometry(0.11, 18, 18);
+  const orbMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.18,
+    metalness: 0.04,
+    clearcoat: 0.9,
+    transmission: 0.18,
+    thickness: 0.2,
+  });
+  const orbs = new THREE.InstancedMesh(orbGeo, orbMat, Math.max(1, orbLeads.length));
+  orbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  orbs.castShadow = true;
+  orbs.count = orbLeads.length;
+  scene.add(orbs);
+
+  const trailGeo = new THREE.SphereGeometry(0.04, 10, 10);
+  const trailMat = new THREE.MeshBasicMaterial({ color: 0xfa651e, transparent: true, opacity: 0.28 });
+  const trails = new THREE.InstancedMesh(trailGeo, trailMat, Math.max(1, orbLeads.length * 3));
+  trails.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trails.count = orbLeads.length * 3;
+  scene.add(trails);
+
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const orbState = orbLeads.map((lead, i) => {
+    const stageIndex = Math.max(0, STAGES.findIndex((s) => s.id === lead.stage));
+    const peers = orbLeads.filter((item) => item.stage === lead.stage);
+    const slot = Math.max(0, peers.findIndex((item) => item.id === lead.id));
+    const count = Math.max(1, peers.length);
+    color.setHex(STAGES[stageIndex].color);
+    orbs.setColorAt(i, color);
+    return {
+      lead,
+      stageIndex,
+      angle: (slot / count) * Math.PI * 2,
+      radius: 0.78 + (slot % 2) * 0.12,
+      speed: 0.18 + (slot % 3) * 0.03,
+    };
+  });
+  if (orbs.instanceColor) orbs.instanceColor.needsUpdate = true;
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.18, 0.55, 0.92);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.5, 0.9);
   composer.addPass(bloom);
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  let hover = null;
   let raf = 0;
   let running = true;
   let visible = true;
@@ -134,9 +219,13 @@ export async function mountPipeline(host, payload) {
 
   function resize() {
     const w = host.clientWidth || 640;
-    const h = Math.max(280, Math.min(480, Math.round(w * 0.46)));
+    const mobile = w < 700;
+    const h = mobile ? 280 : 350;
+    if (mobile) camera.position.set(0, 2.2, 8.6);
+    else camera.position.set(0, 1.85, 6.55);
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
+    labelRenderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     bloom.setSize(w, h);
@@ -148,23 +237,70 @@ export async function mountPipeline(host, payload) {
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   }
 
-  function onMove(event) {
+  function hitAt(event) {
     setPointer(event);
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(particles, false);
-    hover = hits[0] ? hits[0].object : null;
-    if (hover) {
-      const lead = hover.userData.lead;
+    const orbHits = raycaster.intersectObject(orbs, false);
+    if (orbHits[0] && orbHits[0].instanceId != null) {
+      return { kind: "orb", lead: orbState[orbHits[0].instanceId]?.lead };
+    }
+    const stageHits = raycaster.intersectObjects(stageMeshes, false);
+    if (stageHits[0]) return { kind: "stage", stage: stageHits[0].object.userData.stage };
+    return null;
+  }
+
+  function onMove(event) {
+    const hit = hitAt(event);
+    if (hit && hit.kind === "orb" && hit.lead) {
       tooltip.hidden = false;
-      tooltip.innerHTML = `<b>${escapeHtml(lead.name)}</b><span>${escapeHtml(lead.title || "")} · ${escapeHtml(lead.company || "")}</span><span>${escapeHtml(lead.stage)} · score ${lead.score ?? "n/a"}</span>`;
+      tooltip.innerHTML = `<b>${escapeHtml(hit.lead.name)}</b><span>${escapeHtml(hit.lead.title || "")} · ${escapeHtml(hit.lead.company || "")}</span><span>${escapeHtml(hit.lead.stage)} · score ${hit.lead.score ?? "n/a"}</span>`;
       const rect = host.getBoundingClientRect();
       tooltip.style.left = `${event.clientX - rect.left + 12}px`;
       tooltip.style.top = `${event.clientY - rect.top + 12}px`;
+      canvas.style.cursor = "pointer";
+    } else if (hit && hit.kind === "stage") {
+      tooltip.hidden = true;
       canvas.style.cursor = "pointer";
     } else {
       tooltip.hidden = true;
       canvas.style.cursor = "default";
     }
+  }
+
+  function onClick(event) {
+    const hit = hitAt(event);
+    if (!hit || typeof payload.onStageClick !== "function") return;
+    if (hit.kind === "stage") payload.onStageClick(hit.stage);
+    if (hit.kind === "orb" && hit.lead) payload.onStageClick(hit.lead.stage);
+  }
+
+  function placeOrbs(t) {
+    orbState.forEach((orb, i) => {
+      const pos = stagePoints[orb.stageIndex];
+      const angle = orb.angle + (reduce ? 0 : t * orb.speed);
+      const ease = reduce ? 0 : Math.sin(t * 0.7 + i) * 0.03;
+      dummy.position.set(
+        pos.x + Math.cos(angle) * orb.radius,
+        pos.y + 0.4 + ease,
+        pos.z + Math.sin(angle) * orb.radius * 0.72
+      );
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      orbs.setMatrixAt(i, dummy.matrix);
+      for (let k = 0; k < 3; k++) {
+        const trailAngle = angle - (k + 1) * 0.18;
+        dummy.position.set(
+          pos.x + Math.cos(trailAngle) * orb.radius,
+          pos.y + 0.4,
+          pos.z + Math.sin(trailAngle) * orb.radius * 0.72
+        );
+        dummy.scale.setScalar(0.7 - k * 0.16);
+        dummy.updateMatrix();
+        trails.setMatrixAt(i * 3 + k, dummy.matrix);
+      }
+    });
+    orbs.instanceMatrix.needsUpdate = true;
+    trails.instanceMatrix.needsUpdate = true;
   }
 
   function tick() {
@@ -173,23 +309,15 @@ export async function mountPipeline(host, payload) {
     if (!visible || document.hidden) return;
     const t = clock.getElapsedTime();
     if (!reduce) {
-      camera.position.x = Math.sin(t * 0.18) * 0.55;
-      camera.position.y = 3.1 + Math.sin(t * 0.22) * 0.1;
-      camera.lookAt(0, 0.3, 0);
-      particles.forEach((mesh) => {
-        const next = Math.min(4, mesh.userData.stageIndex + 0.15);
-        const x = THREE.MathUtils.lerp(stageX[mesh.userData.stageIndex], stageX[next] || stageX[4], 0.08);
-        mesh.position.x = x + Math.sin(t * 0.8 + mesh.userData.phase) * 0.08;
-        mesh.position.y = 0.55 + Math.sin(t * 1.1 + mesh.userData.phase) * 0.08;
-        mesh.rotation.y += 0.01;
-      });
-      stageMeshes.forEach((mesh, i) => {
-        mesh.position.y = Math.sin(t * 0.7 + i) * 0.04;
-      });
-    } else {
-      camera.lookAt(0, 0.3, 0);
+      const baseX = 0;
+      const baseY = host.clientWidth < 700 ? 2.2 : 1.85;
+      camera.position.x = baseX + Math.sin(t * 0.16) * 0.12;
+      camera.position.y = baseY + Math.sin(t * 0.2) * 0.04;
     }
+    camera.lookAt(0, 0.22, 0.12);
+    placeOrbs(t);
     composer.render();
+    labelRenderer.render(scene, camera);
   }
 
   const io = new IntersectionObserver((entries) => {
@@ -197,19 +325,19 @@ export async function mountPipeline(host, payload) {
   }, { threshold: 0.05 });
   io.observe(host);
 
-  const onVis = () => {
-    if (!document.hidden && visible && !reduce) clock.getDelta();
-  };
-
   resize();
   window.addEventListener("resize", resize);
   canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("click", onClick);
   canvas.addEventListener("pointerleave", () => {
     tooltip.hidden = true;
   });
-  document.addEventListener("visibilitychange", onVis);
   tick();
-  if (reduce) composer.render();
+  if (reduce) {
+    placeOrbs(0);
+    composer.render();
+    labelRenderer.render(scene, camera);
+  }
 
   active = {
     dispose() {
@@ -218,7 +346,8 @@ export async function mountPipeline(host, payload) {
       io.disconnect();
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointermove", onMove);
-      document.removeEventListener("visibilitychange", onVis);
+      canvas.removeEventListener("click", onClick);
+      pmrem.dispose();
       renderer.dispose();
       host.innerHTML = "";
     },
