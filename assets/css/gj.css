@@ -67,12 +67,6 @@ body.gj a.gj-btn-coral { color: var(--gj-ink); }
 .gj-nav-inner { overflow: visible; }
 .gj-links a, .gj-drop > button, .gj-textlink { white-space: nowrap; }
 .gj-nav-cta { flex: 0 0 auto; }
-.gj-mark {
-  width: 22px; height: 22px; border-radius: 6px;
-  background: linear-gradient(145deg, #ff8a62, #fa651e);
-  display: grid; place-items: center;
-}
-.gj-mark svg { width: 14px; height: 14px; }
 .gj-links { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .gj-links a, .gj-drop > button {
   font: 500 14px/1 var(--gj-body);

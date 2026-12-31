@@ -285,7 +285,7 @@
   .auth-hero-zoom { animation: none; }
 }
 
-/* CausQ logo lockup: wordmark + radiating teal signal dot (matches causq.com) */
+/* CausQ logo lockup: wordmark + radiating orange dot (matches causq.com) */
 .cq-lockup { display: inline-flex; align-items: flex-end; line-height: 0; }
 .cq-lockup img { display: block; }
 .cq-rad {
@@ -293,8 +293,8 @@
   flex: none;
   margin: 0 0 4px 6px;
   border-radius: 9999px;
-  background: var(--signal);
-  box-shadow: 0 0 8px 1px var(--signal-glow);
+  background: #fa651e;
+  box-shadow: 0 0 8px 1px rgba(250, 101, 30, 0.38);
 }
 .cq-rad::before,
 .cq-rad::after {
@@ -303,7 +303,7 @@
   left: 50%; top: 50%;
   width: 100%; height: 100%;
   border-radius: 9999px;
-  border: 1.5px solid var(--signal);
+  border: 1.5px solid #fa651e;
   transform: translate(-50%, -50%) scale(1);
   animation: radiate 2.8s var(--ease) infinite;
 }
