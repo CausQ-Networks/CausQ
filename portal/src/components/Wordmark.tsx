@@ -1,4 +1,4 @@
-// CausQ wordmark with the radiating teal "signal" dot. Matches the animated
+// CausQ wordmark with the radiating orange dot. Matches the animated
 // brand mark on causq.com so the logo reads as one live system across the
 // marketing site and the portal. Safe to render from server or client.
 

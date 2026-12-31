@@ -34,6 +34,10 @@
     return p === '' ? 'index.html' : p;
   }
 
+  function logoLockup(src) {
+    return `<span class="cq-lockup"><img src="${src}" alt="CausQ" width="92" height="28"><span class="cq-rad" aria-hidden="true"></span></span>`;
+  }
+
   function renderNav() {
     const here = pageName();
     const links = NAV.map((item) => {
@@ -52,8 +56,7 @@
     return `<nav class="gj-nav" id="gjNav">
       <div class="gj-nav-inner">
         <a class="gj-brand" href="index.html" aria-label="CausQ home">
-          <span class="gj-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 8.2 6.4 12 13 4" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <img src="assets/img/causq-word-ink.png" alt="CausQ" width="92" height="28">
+          ${logoLockup('assets/img/causq-word-ink.png')}
         </a>
         <button class="gj-burger" id="gjBurger" type="button" aria-label="Open menu"><span></span></button>
         <div class="gj-links">${links}</div>
@@ -71,7 +74,7 @@
     return `<footer class="gj-footer">
       <div class="gj-wrap gj-foot-grid">
         <div>
-          <a class="gj-brand" href="index.html"><img src="assets/img/causq-word-ink.png" alt="CausQ" width="92" height="28"></a>
+          <a class="gj-brand" href="index.html" aria-label="CausQ home">${logoLockup('assets/img/causq-word-ink.png')}</a>
           <p style="color:#6b6b76;max-width:34ch">AI-native operations, modern networks and quantum-era security, engineered as one system and built to hand over.</p>
           <form data-endpoint="/api/subscribe" class="gj-sub" novalidate>
             <label class="sr-only" for="gjSubEmail">Work email</label>
@@ -289,7 +292,7 @@
     const fav = document.createElement('link');
     fav.rel = 'icon';
     fav.type = 'image/svg+xml';
-    fav.href = (location.pathname.includes('/design/') || location.pathname.includes('/digital/')) ? '../assets/img/favicon.svg' : 'assets/img/favicon.svg';
+    fav.href = ((location.pathname.includes('/design/') || location.pathname.includes('/digital/')) ? '../assets/img/favicon.svg' : 'assets/img/favicon.svg') + '?v=20261231k';
     document.head.appendChild(fav);
   }
 

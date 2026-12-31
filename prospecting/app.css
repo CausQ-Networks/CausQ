@@ -47,12 +47,6 @@ body.px {
 }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
 .brand img { height: 26px; width: auto; display: block; }
-.brand-mark {
-  width: 22px; height: 22px; border-radius: 6px;
-  background: linear-gradient(145deg, #ff8a62, #fa651e);
-  display: grid; place-items: center;
-}
-.brand-mark svg { width: 14px; height: 14px; }
 .brand-kicker {
   margin: 0;
   font: 500 12px/1 var(--gj-mono);
