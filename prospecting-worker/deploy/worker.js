@@ -134,13 +134,22 @@ function decodeJwtPart(part) {
 __name(decodeJwtPart, "decodeJwtPart");
 
 // src/auth.js
-var jwksCache = { keys: null, fetchedAt: 0 };
+var jwksCache = {};
+function stripSlash(value) {
+  return String(value || "").trim().replace(/\/+$/, "");
+}
+__name(stripSlash, "stripSlash");
 function teamDomain(env) {
   const raw = String(env.TEAM_DOMAIN || "").trim();
   if (!raw) return "";
-  return raw.startsWith("http") ? raw.replace(/\/+$/, "") : `https://${raw.replace(/\/+$/, "")}`;
+  return raw.startsWith("http") ? stripSlash(raw) : `https://${stripSlash(raw)}`;
 }
 __name(teamDomain, "teamDomain");
+function allowedIssuers(env, team) {
+  const extra = String(env.ACCESS_EXTRA_ISSUERS || "").split(",").map((item) => stripSlash(item)).filter(Boolean);
+  return [stripSlash(team), ...extra];
+}
+__name(allowedIssuers, "allowedIssuers");
 function isLocalRequest(request) {
   const host = new URL(request.url).hostname;
   if (host === "localhost" || host === "127.0.0.1") return true;
@@ -172,14 +181,19 @@ async function requireAccess(request, env) {
     return { error: json({ ok: false, error: "missing Access token" }, 401) };
   }
   try {
-    const payload = await verifyAccessJwt(token, team, aud);
+    const payload = await verifyAccessJwt(token, team, aud, env);
     return { email: payload.email || payload.sub || "access-user", payload };
   } catch (err) {
-    return { error: json({ ok: false, error: "invalid Access token" }, 401) };
+    return {
+      error: json(
+        { ok: false, error: "invalid Access token", reason: err && err.message ? err.message : String(err) },
+        401
+      )
+    };
   }
 }
 __name(requireAccess, "requireAccess");
-async function verifyAccessJwt(token, team, aud) {
+async function verifyAccessJwt(token, team, aud, env) {
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("malformed jwt");
   const header = decodeJwtPart(parts[0]);
@@ -188,10 +202,12 @@ async function verifyAccessJwt(token, team, aud) {
   const now = Math.floor(Date.now() / 1e3);
   if (payload.exp && now > payload.exp + 60) throw new Error("expired");
   if (payload.nbf && now + 60 < payload.nbf) throw new Error("nbf");
-  if (payload.iss !== team) throw new Error("issuer");
+  const iss = stripSlash(payload.iss);
+  const issuers = allowedIssuers(env, team);
+  if (!issuers.includes(iss)) throw new Error("issuer " + payload.iss);
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!audiences.includes(aud)) throw new Error("audience");
-  const jwk = await findJwk(team, header.kid);
+  const jwk = await findJwk(iss, header.kid);
   const key = await crypto.subtle.importKey(
     "jwk",
     jwk,
@@ -209,17 +225,18 @@ async function verifyAccessJwt(token, team, aud) {
   return payload;
 }
 __name(verifyAccessJwt, "verifyAccessJwt");
-async function findJwk(team, kid) {
+async function findJwk(issuer, kid) {
   const now = Date.now();
-  if (!jwksCache.keys || now - jwksCache.fetchedAt > 60 * 60 * 1e3) {
-    const res = await fetch(`${team}/cdn-cgi/access/certs`);
+  let cached = jwksCache[issuer];
+  const stale = !cached || now - cached.fetchedAt > 60 * 60 * 1e3 || !(cached.keys || []).some((k) => k.kid === kid);
+  if (stale) {
+    const res = await fetch(`${issuer}/cdn-cgi/access/certs`);
     if (!res.ok) throw new Error("jwks fetch failed");
     const data = await res.json();
-    jwksCache.keys = data.keys || [];
-    jwksCache.fetchedAt = now;
+    cached = jwksCache[issuer] = { keys: data.keys || [], fetchedAt: now };
   }
-  const jwk = (jwksCache.keys || []).find((k) => k.kid === kid) || jwksCache.keys[0];
-  if (!jwk) throw new Error("no jwk");
+  const jwk = (cached.keys || []).find((k) => k.kid === kid);
+  if (!jwk) throw new Error("no jwk for kid");
   return jwk;
 }
 __name(findJwk, "findJwk");
@@ -229,16 +246,46 @@ function llmConfigured(env) {
   return Boolean(env.LLM_API_KEY);
 }
 __name(llmConfigured, "llmConfigured");
+function classifyLlmError(message, status) {
+  const text = String(message || "");
+  const code = Number(status || 0);
+  if (/insufficient_quota|exceeded your current quota|billing_hard_limit|credit/i.test(text)) {
+    return {
+      state: "quota",
+      message: "AI credits exhausted. Add OpenAI credits."
+    };
+  }
+  if (code === 429 || /\b429\b/.test(text) || /rate limit/i.test(text)) {
+    return {
+      state: "rate_limit",
+      message: "The AI provider is rate limiting requests. Retry shortly."
+    };
+  }
+  return {
+    state: "error",
+    message: text.slice(0, 240) || "LLM request failed"
+  };
+}
+__name(classifyLlmError, "classifyLlmError");
 async function completeJson(env, { system, user, fallback }) {
-  if (!llmConfigured(env)) return { data: fallback, mocked: true };
+  if (!llmConfigured(env)) {
+    await recordLlmOutcome(env, { state: "missing", message: "No LLM key. Sample scoring is on." });
+    return { data: fallback, mocked: true };
+  }
   try {
     const text = await completeText(env, { system, user, json: true });
     const data = extractJson(text);
-    if (!data) return { data: fallback, mocked: true, error: "llm json parse failed" };
+    if (!data) {
+      await recordLlmOutcome(env, { state: "error", message: "llm json parse failed" });
+      return { data: fallback, mocked: true, error: "llm json parse failed" };
+    }
+    await recordLlmOutcome(env, { state: "ok", message: "LLM responding" });
     return { data, mocked: false };
   } catch (err) {
+    const classified = classifyLlmError(err && err.message ? err.message : err, err && err.status);
     console.error("llm error", err && err.message ? err.message : err);
-    return { data: fallback, mocked: true, error: String(err && err.message ? err.message : err) };
+    await recordLlmOutcome(env, classified);
+    return { data: fallback, mocked: true, error: classified.message, llm_state: classified.state };
   }
 }
 __name(completeJson, "completeJson");
@@ -248,6 +295,33 @@ async function completeText(env, { system, user, json: json2 = false }) {
   return openaiComplete(env, { system, user, json: json2 });
 }
 __name(completeText, "completeText");
+async function readLlmStatus(env, workspaceId) {
+  if (!llmConfigured(env)) {
+    return { state: "missing", message: "No LLM key. Sample scoring is on.", configured: false };
+  }
+  if (!env.DB || !workspaceId) {
+    return { state: "ready", message: "LLM key is set.", configured: true };
+  }
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE workspace_id = ? AND key = 'llm_status'").bind(workspaceId).first();
+    const parsed = parseJsonSafe(row && row.value, null);
+    if (parsed && parsed.state) return { ...parsed, configured: true };
+  } catch (err) {
+    console.error("llm status read failed", err && err.message ? err.message : err);
+  }
+  return { state: "ready", message: "LLM key is set.", configured: true };
+}
+__name(readLlmStatus, "readLlmStatus");
+async function recordLlmOutcome(env, outcome) {
+  if (!env.DB) return;
+  const workspaceId = env.DEFAULT_WORKSPACE_ID || "ws_causq";
+  try {
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value) VALUES (?, 'llm_status', ?)").bind(workspaceId, JSON.stringify({ ...outcome, at: (/* @__PURE__ */ new Date()).toISOString() })).run();
+  } catch (err) {
+    console.error("llm status persist failed", err && err.message ? err.message : err);
+  }
+}
+__name(recordLlmOutcome, "recordLlmOutcome");
 async function openaiComplete(env, { system, user, json: json2 }) {
   const base = String(env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
   const model = env.LLM_MODEL || "gpt-4o-mini";
@@ -270,7 +344,9 @@ async function openaiComplete(env, { system, user, json: json2 }) {
   });
   if (!res.ok) {
     const t = await res.text();
-    throw new Error(`LLM ${res.status}: ${t.slice(0, 240)}`);
+    const err = new Error(`LLM ${res.status}: ${t.slice(0, 400)}`);
+    err.status = res.status;
+    throw err;
   }
   const data = await res.json();
   return data.choices?.[0]?.message?.content || "";
@@ -297,7 +373,9 @@ Return only valid JSON.` : system,
   });
   if (!res.ok) {
     const t = await res.text();
-    throw new Error(`LLM ${res.status}: ${t.slice(0, 240)}`);
+    const err = new Error(`LLM ${res.status}: ${t.slice(0, 400)}`);
+    err.status = res.status;
+    throw err;
   }
   const data = await res.json();
   return data.content?.[0]?.text || "";
@@ -1408,14 +1486,16 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
   const p = path.replace(/^\/api\/prospecting/, "") || "/";
   if (p === "/bootstrap" && method === "GET") {
     const seeded = await seedSampleData(env.DB, workspaceId, env);
-    return json({ ok: true, user: auth.email, workspace_id: workspaceId, seeded, config: publicConfig(env) }, 200, { origin });
+    return json({ ok: true, user: auth.email, workspace_id: workspaceId, seeded, config: await publicConfig(env, workspaceId) }, 200, { origin });
   }
   if (p === "/seed" && method === "POST") {
     const seeded = await seedSampleData(env.DB, workspaceId, env, { force: true });
     return json({ ok: true, ...seeded }, 200, { origin });
   }
   if (p === "/dashboard" && method === "GET") return json(await dashboard(env, workspaceId), 200, { origin });
-  if (p === "/providers" && method === "GET") return json({ ok: true, providers: listProviders(env) }, 200, { origin });
+  if (p === "/providers" && method === "GET") {
+    return json({ ok: true, providers: listProviders(env), status: await healthStatus(env, workspaceId) }, 200, { origin });
+  }
   if (p === "/icp" && method === "GET") return json({ ok: true, icp: await getIcp(env.DB, workspaceId) }, 200, { origin });
   if (p === "/icp" && method === "PUT") return json({ ok: true, icp: await saveIcp(env.DB, workspaceId, await request.json()) }, 200, { origin });
   if (p === "/icp/from-website" && method === "POST") {
@@ -1504,10 +1584,12 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
   return json({ ok: false, error: "not found" }, 404, { origin });
 }
 __name(route, "route");
-function publicConfig(env) {
+async function publicConfig(env, workspaceId) {
   const email = emailProviderStatus(env);
+  const llm = await readLlmStatus(env, workspaceId);
   return {
     llm: Boolean(env.LLM_API_KEY),
+    llm_status: llm,
     mailersend: Boolean(env.MAILERSEND_API_KEY),
     email_provider: email.provider,
     email_configured: email.configured,
@@ -1523,6 +1605,24 @@ function publicConfig(env) {
   };
 }
 __name(publicConfig, "publicConfig");
+async function healthStatus(env, workspaceId) {
+  const config = await publicConfig(env, workspaceId);
+  return {
+    llm: config.llm_status,
+    email: {
+      provider: config.email_provider,
+      configured: config.email_configured,
+      mocked: config.email_mocked,
+      host: config.smtp_host,
+      user: config.smtp_user
+    },
+    cal_webhook: {
+      configured: config.cal_webhook,
+      booking_url: config.booking_url
+    }
+  };
+}
+__name(healthStatus, "healthStatus");
 function withOrigin(response, origin) {
   const headers = new Headers(response.headers);
   const cors = corsHeaders(origin);
@@ -1745,14 +1845,19 @@ async function insertMessage(db, workspaceId, lead, campaign, channel, kind, sub
 __name(insertMessage, "insertMessage");
 async function reviewQueue(db, workspaceId) {
   const { results } = await db.prepare(
-    `SELECT m.*, l.name AS lead_name, l.email, l.title, l.stage, l.linkedin_url, c.name AS company
+    `SELECT m.*, l.name AS lead_name, l.email, l.title, l.stage, l.linkedin_url, l.score, l.score_reason, c.name AS company
        FROM messages m
        JOIN leads l ON l.id = m.lead_id
        LEFT JOIN companies c ON c.id = l.company_id
        WHERE m.workspace_id = ? AND m.status = 'pending_review'
        ORDER BY COALESCE(l.score, 0) DESC, m.created_at ASC`
   ).bind(workspaceId).all();
-  return results || [];
+  const messages = [];
+  for (const row of results || []) {
+    const { results: signals } = await db.prepare("SELECT type, detail FROM signals WHERE workspace_id = ? AND lead_id = ?").bind(workspaceId, row.lead_id).all();
+    messages.push({ ...row, signals: signals || [] });
+  }
+  return messages;
 }
 __name(reviewQueue, "reviewQueue");
 async function approveMessage(env, workspaceId, messageId) {
@@ -1931,6 +2036,9 @@ async function dashboard(env, workspaceId) {
   for (const lead of leads) stages[lead.stage] = (stages[lead.stage] || 0) + 1;
   const bookedThisWeek = weekMeetings.length;
   stages.booked = bookedThisWeek;
+  const sentToday = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM send_log WHERE workspace_id = ? AND day = ? AND status IN ('sent','mocked')"
+  ).bind(workspaceId, dayKey()).first();
   return {
     ok: true,
     workspace_id: workspaceId,
@@ -1941,8 +2049,10 @@ async function dashboard(env, workspaceId) {
     leads,
     stages,
     queue_count: queue.length,
+    emails_sent_today: Number(sentToday?.n || 0),
+    daily_cap: Number(campaign?.daily_cap || env.DAILY_SEND_CAP || 40),
     campaign,
-    config: publicConfig(env)
+    config: await publicConfig(env, workspaceId)
   };
 }
 __name(dashboard, "dashboard");

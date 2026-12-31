@@ -209,6 +209,18 @@ function renderLogos(){
   return `<div class="logo-track">${cells}<div class="logo-dup" aria-hidden="true">${cells}</div></div>`;
 }
 
+function ensureHoneypot(form){
+  if (form.querySelector('input[name="website"]')) return;
+  const hp = document.createElement('input');
+  hp.type = 'text';
+  hp.name = 'website';
+  hp.tabIndex = -1;
+  hp.autocomplete = 'off';
+  hp.setAttribute('aria-hidden', 'true');
+  hp.style.cssText = 'position:absolute;left:-9999px;height:0;width:0;opacity:0';
+  form.appendChild(hp);
+}
+
 async function onApiFormSubmit(e){
   e.preventDefault();
   const form = e.currentTarget;
@@ -221,7 +233,8 @@ async function onApiFormSubmit(e){
     const res = await fetch(API_BASE + form.dataset.endpoint, {
       method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('bad status');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) throw new Error(data.error || 'bad status');
     showSuccess(form);
   } catch (err) {
     if (location.protocol === 'file:') {
@@ -252,6 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
     footMount.querySelectorAll('form[data-endpoint]').forEach(form => {
       if (form.dataset.wired) return;
       form.dataset.wired = '1';
+      ensureHoneypot(form);
       form.addEventListener('submit', onApiFormSubmit);
     });
   };
@@ -322,6 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('form[data-endpoint]').forEach(form => {
     if (form.dataset.wired) return;
     form.dataset.wired = '1';
+    ensureHoneypot(form);
     form.addEventListener('submit', onApiFormSubmit);
   });
 

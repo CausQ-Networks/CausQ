@@ -1,0 +1,56 @@
+{
+  "name": "causq-forms",
+  "main_module": "worker.js",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": [],
+  "bindings": {
+    "vars": {
+      "FROM_EMAIL": "hello@causq.com",
+      "FROM_NAME": "CausQ",
+      "NOTIFY_EMAIL": "hello@causq.com",
+      "SMTP_HOST": "smtp.zoho.in",
+      "SMTP_PORT": "465",
+      "SMTP_USER": "hello@causq.com",
+      "ML_GROUP_BRIEF": "189100009366488366",
+      "ML_GROUP_LEADS": "189100011485660699"
+    },
+    "secrets": [
+      "SMTP_PASSWORD",
+      "MAILERLITE_API_KEY"
+    ]
+  },
+  "routes": [
+    {
+      "pattern": "causq.com/api/contact*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "causq.com/api/subscribe*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "causq.com/api/apply*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "causq.com/api/roles*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "www.causq.com/api/contact*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "www.causq.com/api/subscribe*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "www.causq.com/api/apply*",
+      "zone_name": "causq.com"
+    },
+    {
+      "pattern": "www.causq.com/api/roles*",
+      "zone_name": "causq.com"
+    }
+  ]
+}
