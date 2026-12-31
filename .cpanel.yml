@@ -58,7 +58,6 @@ deployment:
     - /bin/mkdir -p $DEPLOYPATH/assets/img/motion/hero
     - /bin/mkdir -p $DEPLOYPATH/assets/img/motion/hero-sm
     - /bin/cp -fR assets/img/motion/. $DEPLOYPATH/assets/img/motion/
-    - /bin/cp -f assets/js/glass-scene.js $DEPLOYPATH/assets/js/
-    - /bin/cp -f assets/js/home-hv.js $DEPLOYPATH/assets/js/
-    - /bin/cp -f assets/css/home-hv.css $DEPLOYPATH/assets/css/
+    - /bin/cp -f assets/js/gj.js $DEPLOYPATH/assets/js/
+    - /bin/cp -f assets/css/gj.css $DEPLOYPATH/assets/css/
     - /bin/cp -f Logo-website-white-.webp $DEPLOYPATH

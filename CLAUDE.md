@@ -101,6 +101,15 @@ Dates use the project's clock (mid-2026).
   `causq-prospecting` on `causq.com/api/prospecting/*` so the forms Worker is
   untouched. Access JWT gate. Do not merge until deploy is intended.
 
+- **Marketing site rebuilt as a Gojiberry-layout twin** (2026-12-31).
+  Replaced the Hevn-style glass homepage with an original recreation of the
+  gojiberry.ai marketing layout: warm peach hero, Fustat/Inter/DM Mono,
+  framed product console, logo grid, 4-step feature cards, sticky process
+  tabs, capability cards, engagement cards, FAQ. CausQ name, logo, copy and
+  URLs kept. Shared chrome is `assets/css/gj.css` + `assets/js/gj.js`.
+  Client quotes stay as marked placeholders. Cache-bust `?v=20261231b`.
+  Deploy smoke markers are now `gj-hero` and `assets/css/gj.css`.
+
 - **/digital: removed the wheel-hijack smooth scroll (bug)** (2026-07-22).
   Chrome comparison exposed it: the lerp loop fought every programmatic
   scroll, so window.scrollTo was a no-op and the page could sit stuck
