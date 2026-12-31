@@ -1,6 +1,7 @@
 import { requireAccess } from "./auth.js";
 import { completeJson } from "./llm.js";
-import { sendEmail, wrapOutreachHtml } from "./mail.js";
+import { emailProviderStatus, sendEmail, wrapOutreachHtml } from "./mail.js";
+import { randomSpacingMs, sleep } from "./smtp.js";
 import { draftMessages, scoreLead } from "./pipeline.js";
 import { enrichLead, listProviders, normalizeLeadInput, parseCsv } from "./providers.js";
 import { DEFAULT_WORKSPACE, ensureWorkspace, seedSampleData } from "./seed.js";
@@ -62,6 +63,7 @@ export default {
     const workspaceId = env.DEFAULT_WORKSPACE_ID || DEFAULT_WORKSPACE;
     await ensureWorkspace(env.DB, workspaceId, env);
     await draftFollowups(env, workspaceId);
+    await flushSendQueue(env, workspaceId, { max: 3 });
   },
 };
 
@@ -115,6 +117,12 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
     const body = await request.json();
     return json({ ok: true, campaign: await saveCampaign(env.DB, workspaceId, body) }, 200, { origin });
   }
+  if (p === "/settings/test-email" && method === "POST") {
+    return json(await sendTestEmail(env, workspaceId), 200, { origin });
+  }
+  if (p === "/send-queue/flush" && method === "POST") {
+    return json(await flushSendQueue(env, workspaceId, { max: 3 }), 200, { origin });
+  }
   if (p === "/demo/cal-booking" && method === "POST") {
     const body = await request.json();
     return json(await applyBooking(env.DB, workspaceId, body), 200, { origin });
@@ -167,9 +175,17 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
 }
 
 function publicConfig(env) {
+  const email = emailProviderStatus(env);
   return {
     llm: Boolean(env.LLM_API_KEY),
     mailersend: Boolean(env.MAILERSEND_API_KEY),
+    email_provider: email.provider,
+    email_configured: email.configured,
+    email_mocked: email.mocked,
+    smtp_host: email.host,
+    smtp_port: email.port,
+    smtp_user: email.user,
+    notify_email: env.NOTIFY_EMAIL || "hello@causq.com",
     cal_webhook: Boolean(env.CAL_WEBHOOK_SECRET),
     booking_url: env.CAL_BOOKING_URL || "https://cal.com/causq/30min",
     llm_provider: env.LLM_PROVIDER || "openai",
@@ -406,8 +422,11 @@ async function draftAll(env, workspaceId, body) {
   }
   if (campaign?.auto_send) {
     for (const msg of created.filter((m) => m.channel === "email")) {
-      await approveMessage(env, workspaceId, msg.id);
+      await env.DB.prepare("UPDATE messages SET status = 'queued' WHERE id = ? AND workspace_id = ?")
+        .bind(msg.id, workspaceId)
+        .run();
     }
+    await flushSendQueue(env, workspaceId, { max: 3 });
   }
   return { ok: true, drafted: created.length, mocked, auto_send: Boolean(campaign?.auto_send), messages: created };
 }
@@ -484,24 +503,72 @@ async function sendApprovedEmail(env, workspaceId, msg) {
   const bookingUrl = campaign?.booking_url || env.CAL_BOOKING_URL;
   const text = `${msg.body}\n\nBook a briefing: ${bookingUrl}\n\nUnsubscribe: ${unsubUrl}`;
   const html = wrapOutreachHtml({ body: msg.body, unsubscribeUrl: unsubUrl, bookingUrl });
-  const result = await sendEmail(env, {
-    to: { email: lead.email, name: lead.name },
-    subject: msg.subject || "A note from CausQ",
-    text,
-    html,
-    unsubscribeUrl: unsubUrl,
-  });
+  let result;
+  try {
+    result = await sendEmail(env, {
+      to: { email: lead.email, name: lead.name },
+      subject: msg.subject || "A note from CausQ",
+      text,
+      html,
+      unsubscribeUrl: unsubUrl,
+    });
+  } catch (err) {
+    const detail = err && err.message ? err.message : "send failed";
+    await env.DB.prepare("UPDATE messages SET status = 'failed' WHERE id = ?").bind(msg.id).run();
+    await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(uid("snd"), workspaceId, lead.id, msg.id, dayKey(), "failed", detail, nowIso())
+      .run();
+    return { ok: false, error: detail, kind: err && err.kind ? err.kind : "smtp_error" };
+  }
 
   const status = result.mocked ? "mocked" : "sent";
   const ts = nowIso();
   await env.DB.prepare("UPDATE messages SET status = ?, sent_at = ? WHERE id = ?").bind(status, ts, msg.id).run();
   await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(uid("snd"), workspaceId, lead.id, msg.id, dayKey(), status, result.mocked ? "MailerSend key missing, send mocked" : "mailersend", ts)
+    .bind(uid("snd"), workspaceId, lead.id, msg.id, dayKey(), status, result.detail || result.provider || status, ts)
     .run();
   if (lead.stage === "signal" || lead.stage === "qualified") {
     await setStage(env.DB, workspaceId, lead.id, "contacted");
   }
-  return { ok: true, mocked: result.mocked, status };
+  return { ok: true, mocked: result.mocked, status, provider: result.provider, detail: result.detail };
+}
+
+async function flushSendQueue(env, workspaceId, { max = 3 } = {}) {
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM messages WHERE workspace_id = ? AND channel = 'email' AND status = 'queued' ORDER BY created_at ASC LIMIT ?`
+  )
+    .bind(workspaceId, max)
+    .all();
+  const sent = [];
+  for (const [i, msg] of (results || []).entries()) {
+    if (i > 0) await sleep(randomSpacingMs());
+    sent.push(await sendApprovedEmail(env, workspaceId, msg));
+  }
+  return { ok: true, processed: sent.length, results: sent };
+}
+
+async function sendTestEmail(env, workspaceId) {
+  const to = env.NOTIFY_EMAIL || "hello@causq.com";
+  const unsubUrl = "https://causq.com/api/prospecting/unsubscribe?token=test";
+  try {
+    const result = await sendEmail(env, {
+      to: { email: to, name: "CausQ" },
+      subject: "CausQ prospecting test email",
+      text: "This is a test email from the CausQ prospecting tool.",
+      html: wrapOutreachHtml({ body: "This is a test email from the CausQ prospecting tool.", unsubscribeUrl: unsubUrl }),
+      unsubscribeUrl: unsubUrl,
+    });
+    await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(uid("snd"), workspaceId, null, null, dayKey(), result.mocked ? "mocked" : "sent", `test email: ${result.detail || result.provider}`, nowIso())
+      .run();
+    return { ok: true, ...result, to };
+  } catch (err) {
+    const detail = err && err.message ? err.message : "test send failed";
+    await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(uid("snd"), workspaceId, null, null, dayKey(), "failed", `test email: ${detail}`, nowIso())
+      .run();
+    return { ok: false, error: detail, kind: err && err.kind ? err.kind : "smtp_error", to };
+  }
 }
 
 async function markLinkedinSent(env, workspaceId, messageId) {

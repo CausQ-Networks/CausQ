@@ -98,7 +98,7 @@ python3 -m http.server 8080
 ```
 
 Without Worker secrets the app seeds sample leads, mocks LLM output, and mocks
-MailerSend. Use **Run demo flow** on the dashboard to walk website → ICP → score
+Zoho SMTP. Use **Run demo flow** on the dashboard to walk website → ICP → score
 → draft → approve → mocked send → mocked Cal.com booking.
 
 ### Production deploy
@@ -118,13 +118,17 @@ MailerSend. Use **Run demo flow** on the dashboard to walk website → ICP → s
 3. **Set Worker secrets** (never commit these):
    ```bash
    npx wrangler secret put LLM_API_KEY
-   npx wrangler secret put MAILERSEND_API_KEY
+   npx wrangler secret put SMTP_PASSWORD
    npx wrangler secret put CAL_WEBHOOK_SECRET
    npx wrangler secret put APOLLO_API_KEY          # optional
    npx wrangler secret put CRUSTDATA_API_KEY       # optional
+   npx wrangler secret put MAILERSEND_API_KEY      # optional alternate provider
    ```
-   Optional vars in `wrangler.toml`: `LLM_PROVIDER` (`openai`, `anthropic`, or
-   any OpenAI-compatible host via `LLM_BASE_URL`), `LLM_MODEL`, `CAL_BOOKING_URL`.
+   Outbound prospecting mail defaults to Zoho SMTP (`smtp.zoho.in:465`) as
+   `hello@causq.com`. `SMTP_PASSWORD` is a Zoho app-specific password.
+   Optional vars in `wrangler.toml`: `EMAIL_PROVIDER` (`zoho_smtp` or
+   `mailersend`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `LLM_PROVIDER`,
+   `LLM_MODEL`, `CAL_BOOKING_URL`, `TEAM_DOMAIN`.
 
 4. **Deploy the Worker**:
    ```bash

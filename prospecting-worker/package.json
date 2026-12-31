@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply causq-prospecting --local",
     "db:migrate:remote": "wrangler d1 migrations apply causq-prospecting --remote",
-    "build:deploy": "wrangler deploy --dry-run --outdir deploy/bundle && node scripts/write-deploy-artifacts.mjs"
+    "build:deploy": "wrangler deploy --dry-run --outdir deploy/bundle && node scripts/write-deploy-artifacts.mjs",
+    "test:smtp": "node scripts/test-smtp.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.16.0"

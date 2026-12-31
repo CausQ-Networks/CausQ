@@ -314,13 +314,307 @@ function extractJson(text) {
 }
 __name(extractJson, "extractJson");
 
+// src/smtp.js
+var encoder = new TextEncoder();
+var decoder = new TextDecoder();
+function smtpConfig(env) {
+  const port = Number(env.SMTP_PORT || 465);
+  const secure = String(env.SMTP_SECURE || (port === 465 ? "on" : "off")).toLowerCase();
+  return {
+    host: env.SMTP_HOST || "smtp.zoho.in",
+    port,
+    user: env.SMTP_USER || env.FROM_EMAIL || "hello@causq.com",
+    password: env.SMTP_PASSWORD || "",
+    secureTransport: secure === "off" || secure === "false" ? "off" : "on"
+  };
+}
+__name(smtpConfig, "smtpConfig");
+function buildRfc5322({
+  fromEmail,
+  fromName,
+  toEmail,
+  toName,
+  subject,
+  text,
+  html,
+  unsubscribeUrl,
+  replyTo,
+  messageId,
+  date = /* @__PURE__ */ new Date()
+}) {
+  const boundary = `causq_${crypto.randomUUID().replace(/-/g, "")}`;
+  const id = messageId || `<${crypto.randomUUID()}@causq.com>`;
+  const reply = replyTo || fromEmail;
+  const unsubMailto = `mailto:${fromEmail}?subject=unsubscribe`;
+  const headers = [
+    `From: ${formatAddress(fromName, fromEmail)}`,
+    `To: ${formatAddress(toName, toEmail)}`,
+    `Subject: ${encodeHeader(subject || "")}`,
+    `Date: ${rfc2822Date(date)}`,
+    `Message-ID: ${id}`,
+    `Reply-To: ${reply}`,
+    "MIME-Version: 1.0"
+  ];
+  if (unsubscribeUrl) {
+    headers.push(`List-Unsubscribe: <${unsubscribeUrl}>, <${unsubMailto}>`);
+    headers.push("List-Unsubscribe-Post: List-Unsubscribe=One-Click");
+  }
+  let body;
+  if (html) {
+    headers.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+    body = [
+      `--${boundary}`,
+      "Content-Type: text/plain; charset=utf-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      normalizeBody(text || ""),
+      `--${boundary}`,
+      "Content-Type: text/html; charset=utf-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      normalizeBody(html),
+      `--${boundary}--`,
+      ""
+    ].join("\r\n");
+  } else {
+    headers.push("Content-Type: text/plain; charset=utf-8");
+    headers.push("Content-Transfer-Encoding: 8bit");
+    body = `${normalizeBody(text || "")}\r
+`;
+  }
+  return {
+    messageId: id,
+    raw: `${headers.join("\r\n")}\r
+\r
+${body}`
+  };
+}
+__name(buildRfc5322, "buildRfc5322");
+function dotStuff(raw) {
+  return String(raw).replace(/\r?\n/g, "\r\n").split("\r\n").map((line) => line.startsWith(".") ? `.${line}` : line).join("\r\n");
+}
+__name(dotStuff, "dotStuff");
+async function sendSmtpMail(env, message, connectFn) {
+  const cfg = smtpConfig(env);
+  if (!cfg.password) {
+    return { ok: true, mocked: true, provider: "zoho_smtp", detail: "SMTP_PASSWORD missing, send mocked" };
+  }
+  const connect = connectFn || await defaultConnect();
+  const socket = connect(
+    { hostname: cfg.host, port: cfg.port },
+    { secureTransport: cfg.secureTransport }
+  );
+  await socket.opened;
+  const reader = socket.readable.getReader();
+  const writer = socket.writable.getWriter();
+  const inbox = createLineReader(reader);
+  try {
+    await expect(inbox, 220, "SMTP greeting");
+    await command(writer, inbox, `EHLO causq.com`, 250, "EHLO");
+    await command(writer, inbox, "AUTH LOGIN", 334, "AUTH LOGIN");
+    await command(writer, inbox, btoa(cfg.user), 334, "SMTP username");
+    const auth = await command(writer, inbox, btoa(cfg.password), 235, "SMTP password", true);
+    if (auth.code !== 235) {
+      throw smtpError(auth, "auth");
+    }
+    await command(writer, inbox, `MAIL FROM:<${message.fromEmail}>`, 250, "MAIL FROM");
+    await command(writer, inbox, `RCPT TO:<${message.toEmail}>`, [250, 251], "RCPT TO");
+    await command(writer, inbox, "DATA", 354, "DATA");
+    const stuffed = dotStuff(message.raw);
+    await writer.write(encoder.encode(`${stuffed}\r
+.\r
+`));
+    const dataReply = await inbox.readReply();
+    if (dataReply.code !== 250) throw smtpError(dataReply, "data");
+    await writer.write(encoder.encode("QUIT\r\n"));
+    return {
+      ok: true,
+      mocked: false,
+      provider: "zoho_smtp",
+      detail: dataReply.text,
+      messageId: message.messageId
+    };
+  } finally {
+    try {
+      writer.releaseLock();
+    } catch {
+    }
+    try {
+      reader.releaseLock();
+    } catch {
+    }
+    try {
+      await socket.close();
+    } catch {
+    }
+  }
+}
+__name(sendSmtpMail, "sendSmtpMail");
+async function defaultConnect() {
+  const mod = await import("cloudflare:sockets");
+  return mod.connect;
+}
+__name(defaultConnect, "defaultConnect");
+function createLineReader(reader) {
+  let buffer = "";
+  return {
+    async readReply() {
+      const lines = [];
+      while (true) {
+        const line = await this.readLine();
+        lines.push(line);
+        if (/^\d{3} /.test(line) || /^\d{3}$/.test(line)) break;
+        if (!/^\d{3}-/.test(line) && lines.length > 20) break;
+      }
+      const last = lines[lines.length - 1] || "";
+      return { code: Number(last.slice(0, 3) || 0), text: lines.join("\n"), lines };
+    },
+    async readLine() {
+      while (!buffer.includes("\n")) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+      }
+      const idx = buffer.indexOf("\n");
+      if (idx === -1) {
+        const line2 = buffer;
+        buffer = "";
+        return line2.replace(/\r$/, "");
+      }
+      const line = buffer.slice(0, idx).replace(/\r$/, "");
+      buffer = buffer.slice(idx + 1);
+      return line;
+    }
+  };
+}
+__name(createLineReader, "createLineReader");
+async function command(writer, inbox, line, expected, label, allowFail = false) {
+  await writer.write(encoder.encode(`${line}\r
+`));
+  const reply = await inbox.readReply();
+  const codes = Array.isArray(expected) ? expected : [expected];
+  if (!codes.includes(reply.code) && !allowFail) throw smtpError(reply, label);
+  return reply;
+}
+__name(command, "command");
+async function expect(inbox, code, label) {
+  const reply = await inbox.readReply();
+  if (reply.code !== code) throw smtpError(reply, label);
+  return reply;
+}
+__name(expect, "expect");
+function smtpError(reply, stage) {
+  const text = String(reply?.text || "");
+  const code = reply?.code || 0;
+  let kind = "smtp_error";
+  if (stage === "auth" || code === 535 || /auth/i.test(text)) kind = "auth_failed";
+  else if (/smtp.*(not|disabled|access)|not allowed to send|plan|relay/i.test(text) || code === 550 || code === 553) {
+    kind = "smtp_access_denied";
+  } else if (stage === "SMTP greeting" || code === 421) kind = "smtp_unavailable";
+  const err = new Error(`${kind}: ${stage} failed (${code}) ${text}`.trim());
+  err.kind = kind;
+  err.smtp = reply;
+  return err;
+}
+__name(smtpError, "smtpError");
+function formatAddress(name, email) {
+  const cleanEmail = String(email || "").trim();
+  const cleanName = String(name || "").replace(/"/g, "");
+  return cleanName ? `"${cleanName}" <${cleanEmail}>` : cleanEmail;
+}
+__name(formatAddress, "formatAddress");
+function encodeHeader(value) {
+  const s = String(value || "");
+  if (/^[\x20-\x7E]*$/.test(s)) return s;
+  return `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=`;
+}
+__name(encodeHeader, "encodeHeader");
+function rfc2822Date(date) {
+  return date.toUTCString().replace("GMT", "+0000");
+}
+__name(rfc2822Date, "rfc2822Date");
+function normalizeBody(value) {
+  return String(value || "").replace(/\r?\n/g, "\r\n");
+}
+__name(normalizeBody, "normalizeBody");
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+__name(sleep, "sleep");
+function randomSpacingMs() {
+  return 1500 + Math.floor(Math.random() * 2500);
+}
+__name(randomSpacingMs, "randomSpacingMs");
+
 // src/mail.js
 var MS_API = "https://api.mailersend.com/v1";
-async function sendEmail(env, { to, subject, text, html, unsubscribeUrl }) {
-  if (!env.MAILERSEND_API_KEY) {
-    console.warn(`MailerSend not configured, mocked send '${subject}' to ${to.email}`);
-    return { ok: true, mocked: true };
+function emailProviderName(env) {
+  return String(env.EMAIL_PROVIDER || "zoho_smtp").toLowerCase();
+}
+__name(emailProviderName, "emailProviderName");
+function emailProviderStatus(env) {
+  const provider = emailProviderName(env);
+  if (provider === "mailersend") {
+    return {
+      provider,
+      configured: Boolean(env.MAILERSEND_API_KEY),
+      mocked: !env.MAILERSEND_API_KEY
+    };
   }
+  return {
+    provider: "zoho_smtp",
+    configured: Boolean(env.SMTP_PASSWORD),
+    mocked: !env.SMTP_PASSWORD,
+    host: env.SMTP_HOST || "smtp.zoho.in",
+    port: Number(env.SMTP_PORT || 465),
+    user: env.SMTP_USER || env.FROM_EMAIL || "hello@causq.com"
+  };
+}
+__name(emailProviderStatus, "emailProviderStatus");
+async function sendEmail(env, { to, subject, text, html, unsubscribeUrl }) {
+  const status = emailProviderStatus(env);
+  if (status.mocked) {
+    console.warn(`${status.provider} not configured, mocked send '${subject}' to ${to.email}`);
+    return {
+      ok: true,
+      mocked: true,
+      provider: status.provider,
+      detail: status.provider === "mailersend" ? "MAILERSEND_API_KEY missing, send mocked" : "SMTP_PASSWORD missing, send mocked"
+    };
+  }
+  if (status.provider === "mailersend") return sendMailerSend(env, { to, subject, text, html, unsubscribeUrl });
+  return sendZohoSmtp(env, { to, subject, text, html, unsubscribeUrl });
+}
+__name(sendEmail, "sendEmail");
+async function sendZohoSmtp(env, { to, subject, text, html, unsubscribeUrl }) {
+  const fromEmail = env.FROM_EMAIL || "hello@causq.com";
+  const fromName = env.FROM_NAME || "CausQ";
+  const built = buildRfc5322({
+    fromEmail,
+    fromName,
+    toEmail: to.email,
+    toName: to.name,
+    subject,
+    text,
+    html: html || `<p>${htmlEscape(text || "").replace(/\n/g, "<br>")}</p>`,
+    unsubscribeUrl,
+    replyTo: fromEmail
+  });
+  try {
+    return await sendSmtpMail(env, {
+      fromEmail,
+      toEmail: to.email,
+      raw: built.raw,
+      messageId: built.messageId
+    });
+  } catch (err) {
+    const wrapped = new Error(err && err.message ? err.message : "SMTP send failed");
+    wrapped.kind = err && err.kind ? err.kind : "smtp_error";
+    throw wrapped;
+  }
+}
+__name(sendZohoSmtp, "sendZohoSmtp");
+async function sendMailerSend(env, { to, subject, text, html, unsubscribeUrl }) {
   const payload = {
     from: { email: env.FROM_EMAIL || "hello@causq.com", name: env.FROM_NAME || "CausQ" },
     to: [to],
@@ -345,9 +639,9 @@ async function sendEmail(env, { to, subject, text, html, unsubscribeUrl }) {
     const t = await res.text();
     throw new Error(`MailerSend ${res.status}: ${t.slice(0, 300)}`);
   }
-  return { ok: true, mocked: false };
+  return { ok: true, mocked: false, provider: "mailersend", detail: "mailersend" };
 }
-__name(sendEmail, "sendEmail");
+__name(sendMailerSend, "sendMailerSend");
 function wrapOutreachHtml({ body, unsubscribeUrl, bookingUrl }) {
   const safe = htmlEscape(body).replace(/\n/g, "<br>");
   return `<div style="font-family:Instrument Sans,Segoe UI,sans-serif;font-size:15px;line-height:1.6;color:#1c2a3d;max-width:560px"><p>${safe}</p>` + (bookingUrl ? `<p><a href="${htmlEscape(bookingUrl)}" style="color:#0891b2">Book a 30-minute briefing</a></p>` : "") + `<p style="color:#6b7587;font-size:12px;margin-top:28px">CausQ \xB7 <a href="https://causq.com" style="color:#0891b2">causq.com</a>` + (unsubscribeUrl ? ` \xB7 <a href="${htmlEscape(unsubscribeUrl)}" style="color:#6b7587">Unsubscribe</a>` : "") + `</p></div>`;
@@ -1106,6 +1400,7 @@ var index_default = {
     const workspaceId = env.DEFAULT_WORKSPACE_ID || DEFAULT_WORKSPACE;
     await ensureWorkspace(env.DB, workspaceId, env);
     await draftFollowups(env, workspaceId);
+    await flushSendQueue(env, workspaceId, { max: 3 });
   }
 };
 async function route(request, env, url, path, workspaceId, origin, auth) {
@@ -1157,6 +1452,12 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
     const body = await request.json();
     return json({ ok: true, campaign: await saveCampaign(env.DB, workspaceId, body) }, 200, { origin });
   }
+  if (p === "/settings/test-email" && method === "POST") {
+    return json(await sendTestEmail(env, workspaceId), 200, { origin });
+  }
+  if (p === "/send-queue/flush" && method === "POST") {
+    return json(await flushSendQueue(env, workspaceId, { max: 3 }), 200, { origin });
+  }
   if (p === "/demo/cal-booking" && method === "POST") {
     const body = await request.json();
     return json(await applyBooking(env.DB, workspaceId, body), 200, { origin });
@@ -1204,9 +1505,17 @@ async function route(request, env, url, path, workspaceId, origin, auth) {
 }
 __name(route, "route");
 function publicConfig(env) {
+  const email = emailProviderStatus(env);
   return {
     llm: Boolean(env.LLM_API_KEY),
     mailersend: Boolean(env.MAILERSEND_API_KEY),
+    email_provider: email.provider,
+    email_configured: email.configured,
+    email_mocked: email.mocked,
+    smtp_host: email.host,
+    smtp_port: email.port,
+    smtp_user: email.user,
+    notify_email: env.NOTIFY_EMAIL || "hello@causq.com",
     cal_webhook: Boolean(env.CAL_WEBHOOK_SECRET),
     booking_url: env.CAL_BOOKING_URL || "https://cal.com/causq/30min",
     llm_provider: env.LLM_PROVIDER || "openai",
@@ -1417,8 +1726,9 @@ async function draftAll(env, workspaceId, body) {
   }
   if (campaign?.auto_send) {
     for (const msg of created.filter((m) => m.channel === "email")) {
-      await approveMessage(env, workspaceId, msg.id);
+      await env.DB.prepare("UPDATE messages SET status = 'queued' WHERE id = ? AND workspace_id = ?").bind(msg.id, workspaceId).run();
     }
+    await flushSendQueue(env, workspaceId, { max: 3 });
   }
   return { ok: true, drafted: created.length, mocked, auto_send: Boolean(campaign?.auto_send), messages: created };
 }
@@ -1487,23 +1797,63 @@ Book a briefing: ${bookingUrl}
 
 Unsubscribe: ${unsubUrl}`;
   const html = wrapOutreachHtml({ body: msg.body, unsubscribeUrl: unsubUrl, bookingUrl });
-  const result = await sendEmail(env, {
-    to: { email: lead.email, name: lead.name },
-    subject: msg.subject || "A note from CausQ",
-    text,
-    html,
-    unsubscribeUrl: unsubUrl
-  });
+  let result;
+  try {
+    result = await sendEmail(env, {
+      to: { email: lead.email, name: lead.name },
+      subject: msg.subject || "A note from CausQ",
+      text,
+      html,
+      unsubscribeUrl: unsubUrl
+    });
+  } catch (err) {
+    const detail = err && err.message ? err.message : "send failed";
+    await env.DB.prepare("UPDATE messages SET status = 'failed' WHERE id = ?").bind(msg.id).run();
+    await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(uid("snd"), workspaceId, lead.id, msg.id, dayKey(), "failed", detail, nowIso()).run();
+    return { ok: false, error: detail, kind: err && err.kind ? err.kind : "smtp_error" };
+  }
   const status = result.mocked ? "mocked" : "sent";
   const ts = nowIso();
   await env.DB.prepare("UPDATE messages SET status = ?, sent_at = ? WHERE id = ?").bind(status, ts, msg.id).run();
-  await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(uid("snd"), workspaceId, lead.id, msg.id, dayKey(), status, result.mocked ? "MailerSend key missing, send mocked" : "mailersend", ts).run();
+  await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(uid("snd"), workspaceId, lead.id, msg.id, dayKey(), status, result.detail || result.provider || status, ts).run();
   if (lead.stage === "signal" || lead.stage === "qualified") {
     await setStage(env.DB, workspaceId, lead.id, "contacted");
   }
-  return { ok: true, mocked: result.mocked, status };
+  return { ok: true, mocked: result.mocked, status, provider: result.provider, detail: result.detail };
 }
 __name(sendApprovedEmail, "sendApprovedEmail");
+async function flushSendQueue(env, workspaceId, { max = 3 } = {}) {
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM messages WHERE workspace_id = ? AND channel = 'email' AND status = 'queued' ORDER BY created_at ASC LIMIT ?`
+  ).bind(workspaceId, max).all();
+  const sent = [];
+  for (const [i, msg] of (results || []).entries()) {
+    if (i > 0) await sleep(randomSpacingMs());
+    sent.push(await sendApprovedEmail(env, workspaceId, msg));
+  }
+  return { ok: true, processed: sent.length, results: sent };
+}
+__name(flushSendQueue, "flushSendQueue");
+async function sendTestEmail(env, workspaceId) {
+  const to = env.NOTIFY_EMAIL || "hello@causq.com";
+  const unsubUrl = "https://causq.com/api/prospecting/unsubscribe?token=test";
+  try {
+    const result = await sendEmail(env, {
+      to: { email: to, name: "CausQ" },
+      subject: "CausQ prospecting test email",
+      text: "This is a test email from the CausQ prospecting tool.",
+      html: wrapOutreachHtml({ body: "This is a test email from the CausQ prospecting tool.", unsubscribeUrl: unsubUrl }),
+      unsubscribeUrl: unsubUrl
+    });
+    await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(uid("snd"), workspaceId, null, null, dayKey(), result.mocked ? "mocked" : "sent", `test email: ${result.detail || result.provider}`, nowIso()).run();
+    return { ok: true, ...result, to };
+  } catch (err) {
+    const detail = err && err.message ? err.message : "test send failed";
+    await env.DB.prepare("INSERT INTO send_log (id, workspace_id, lead_id, message_id, day, status, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(uid("snd"), workspaceId, null, null, dayKey(), "failed", `test email: ${detail}`, nowIso()).run();
+    return { ok: false, error: detail, kind: err && err.kind ? err.kind : "smtp_error", to };
+  }
+}
+__name(sendTestEmail, "sendTestEmail");
 async function markLinkedinSent(env, workspaceId, messageId) {
   const msg = await env.DB.prepare("SELECT * FROM messages WHERE id = ? AND workspace_id = ?").bind(messageId, workspaceId).first();
   if (!msg) throw new Error("message not found");

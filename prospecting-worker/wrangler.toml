@@ -20,7 +20,12 @@ LLM_MODEL = "gpt-4o-mini"
 LLM_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_WORKSPACE_ID = "ws_causq"
 DAILY_SEND_CAP = "40"
-# Production must set ACCESS_AUD and TEAM_DOMAIN. Local wrangler uses .dev.vars.
+EMAIL_PROVIDER = "zoho_smtp"
+SMTP_HOST = "smtp.zoho.in"
+SMTP_PORT = "465"
+SMTP_USER = "hello@causq.com"
+TEAM_DOMAIN = "https://causq.cloudflareaccess.com"
+# Production must set ACCESS_AUD. Local wrangler uses .dev.vars.
 ACCESS_REQUIRED = "true"
 
 # More specific than causq-forms (causq.com/api/*), so this Worker owns the path.
@@ -29,13 +34,13 @@ pattern = "causq.com/api/prospecting/*"
 zone_name = "causq.com"
 
 [triggers]
-crons = ["0 8 * * 1-5"]
+crons = ["0 8 * * 1-5", "*/15 7-18 * * 1-5"]
 
 # Secrets (never commit). Set with wrangler secret put NAME:
 #   LLM_API_KEY
-#   MAILERSEND_API_KEY
+#   SMTP_PASSWORD          Zoho app-specific password for hello@causq.com
+#   MAILERSEND_API_KEY     optional alternate if EMAIL_PROVIDER=mailersend
 #   CAL_WEBHOOK_SECRET
 #   APOLLO_API_KEY
 #   CRUSTDATA_API_KEY
-#   ACCESS_AUD          (or [vars] once known)
-#   TEAM_DOMAIN         (or [vars] once known)
+#   ACCESS_AUD

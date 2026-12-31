@@ -72,7 +72,7 @@ async function refresh() {
   state.campaign = campaign.campaign;
   state.providers = providers.providers || [];
   const cfg = dash.config || {};
-  document.getElementById("modePill").textContent = cfg.llm && cfg.mailersend ? "Live keys" : "Sample mode";
+  document.getElementById("modePill").textContent = cfg.email_configured ? `Live ${cfg.email_provider || "email"}` : "Sample mode";
   render();
 }
 
@@ -510,7 +510,7 @@ function renderQueue() {
     const id = card.dataset.id;
     card.querySelector("[data-act=save]").onclick = () => saveMessage(card, id);
     const approve = card.querySelector("[data-act=approve]");
-    if (approve) approve.onclick = () => runAction(`/messages/${id}/approve`, "Send processed. Mocked if MailerSend is not configured.");
+    if (approve) approve.onclick = () => approveEmail(id);
     const copy = card.querySelector("[data-act=copy]");
     if (copy) {
       copy.onclick = async () => {
@@ -605,10 +605,17 @@ function renderInbox() {
 
 function renderSettings() {
   const c = state.campaign || {};
+  const cfg = state.dashboard?.config || {};
   const root = document.getElementById("view-settings");
+  const providerLine = cfg.email_mocked
+    ? `${cfg.email_provider || "zoho_smtp"} (mocked until SMTP_PASSWORD is set)`
+    : `${cfg.email_provider || "zoho_smtp"} via ${cfg.smtp_user || "hello@causq.com"} @ ${cfg.smtp_host || "smtp.zoho.in"}:${cfg.smtp_port || 465}`;
   root.innerHTML = `
     <div class="glass panel">
       <h2>Campaign settings</h2>
+      <p><b>Email provider:</b> ${escapeHtml(providerLine)}</p>
+      <p class="muted">Test sends go to ${escapeHtml(cfg.notify_email || "hello@causq.com")}.</p>
+      <div class="actions"><button class="btn teal" id="btnTestMail">Send test email to myself</button></div>
       <label>Name</label>
       <input id="cname" value="${escapeHtml(c.name || "")}" />
       <label>Daily email cap</label>
@@ -616,10 +623,19 @@ function renderSettings() {
       <label>Cal.com booking URL</label>
       <input id="cbook" value="${escapeHtml(c.booking_url || "https://cal.com/causq/30min")}" />
       <label><input id="cauto" type="checkbox" ${c.auto_send ? "checked" : ""} /> Full auto send (off by default)</label>
-      <p class="muted">Approve-before-send is the default. LinkedIn is always assist-mode.</p>
+      <p class="muted">Approve-before-send is the default. LinkedIn is always assist-mode. Auto send queues mail and the cron sends a few at a time.</p>
       <div class="actions"><button class="btn" id="btnCamp">Save settings</button></div>
     </div>
   `;
+  document.getElementById("btnTestMail").onclick = async () => {
+    try {
+      const res = await api("/settings/test-email", { method: "POST", body: "{}" });
+      if (!res.ok) throw new Error(res.error || "test send failed");
+      banner(res.mocked ? `Test email mocked to ${res.to}. Set SMTP_PASSWORD to send for real.` : `Test email sent to ${res.to}.`);
+    } catch (err) {
+      banner(err.message, true);
+    }
+  };
   document.getElementById("btnCamp").onclick = async () => {
     try {
       await api("/campaign", {
@@ -637,6 +653,17 @@ function renderSettings() {
       banner(err.message, true);
     }
   };
+}
+
+async function approveEmail(id) {
+  try {
+    const res = await api(`/messages/${id}/approve`, { method: "POST", body: "{}" });
+    await refresh();
+    if (!res.ok) throw new Error(res.error || "send failed");
+    banner(res.mocked ? "Send mocked. SMTP_PASSWORD is not set." : "Email sent.");
+  } catch (err) {
+    banner(err.message, true);
+  }
 }
 
 async function runAction(path, okText) {

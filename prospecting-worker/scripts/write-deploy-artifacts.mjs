@@ -53,16 +53,21 @@ const manifest = {
       LLM_BASE_URL: "https://api.openai.com/v1",
       DEFAULT_WORKSPACE_ID: "ws_causq",
       DAILY_SEND_CAP: "40",
+      EMAIL_PROVIDER: "zoho_smtp",
+      SMTP_HOST: "smtp.zoho.in",
+      SMTP_PORT: "465",
+      SMTP_USER: "hello@causq.com",
+      TEAM_DOMAIN: "https://causq.cloudflareaccess.com",
       ACCESS_REQUIRED: "true",
     },
     secrets: [
       "LLM_API_KEY",
+      "SMTP_PASSWORD",
       "MAILERSEND_API_KEY",
       "CAL_WEBHOOK_SECRET",
       "APOLLO_API_KEY",
       "CRUSTDATA_API_KEY",
       "ACCESS_AUD",
-      "TEAM_DOMAIN",
     ],
   },
   routes: [
@@ -71,7 +76,7 @@ const manifest = {
       zone_name: "causq.com",
     },
   ],
-  crons: ["0 8 * * 1-5"],
+  crons: ["0 8 * * 1-5", "*/15 7-18 * * 1-5"],
 };
 
 writeFileSync(join(deployDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
