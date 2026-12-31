@@ -201,9 +201,9 @@ function sampleLeads() {
       size: "2600",
       location: "Global",
       linkedin: "",
-      stage: "replied",
+      stage: "booked",
       score: 86,
-      reason: "VP Infrastructure. Job change in the last quarter.",
+      reason: "VP Infrastructure. Job change in the last quarter. Briefing booked.",
       signals: [{ type: "job_change", detail: "Joined as VP Infrastructure" }],
     },
     {
@@ -330,5 +330,34 @@ function sampleLeads() {
       reason: "VP Engineering. Moderate ICP fit.",
       signals: [{ type: "follows_us", detail: "Follows CausQ" }],
     },
+    extraLead("ld_priya", "Priya Shah", "priya.n@nimbus.example", "CISO", "Nimbus Pay", "Financial services", "qualified", 85, "competitor_engagement", "Engaged with a peer vendor"),
+    extraLead("ld_owen", "Owen Blake", "owen.b@ridgeway.example", "Head of Infrastructure", "Ridgeway", "Technology", "contacted", 77, "hiring", "Hiring platform engineers"),
+    extraLead("ld_hana", "Hana Ito", "hana.i@kestrel.example", "CTO", "Kestrel Grid", "Critical infrastructure", "qualified", 83, "job_change", "New CTO this quarter"),
+    extraLead("ld_marc", "Marc Ellis", "marc.e@blueharbor.example", "VP Security", "Blue Harbor", "Financial services", "signal", 71, "follows_us", "Follows CausQ"),
+    extraLead("ld_lena", "Lena Vogt", "lena.v@orbitel.example", "Head of Network", "Orbitel", "Telecom", "contacted", 76, "active_in_space", "Posted about fabric automation"),
+    extraLead("ld_ravi", "Ravi Menon", "ravi.m@stonepath.example", "CIO", "Stonepath", "Technology", "qualified", 80, "hiring", "Hiring a Zero Trust lead"),
+    extraLead("ld_sofia", "Sofia Alvarez", "sofia.a@meridianhealth.example", "CISO", "Meridian Health", "Technology", "signal", 69, "active_in_space", "Active in health-tech security"),
+    extraLead("ld_ben", "Ben Carter", "ben.c@northline2.example", "Director of Networks", "Northline Rail", "Critical infrastructure", "contacted", 74, "follows_us", "Follows CausQ"),
+    extraLead("ld_amira", "Amira Khan", "amira.k@cobalt.example", "VP Infrastructure", "Cobalt Bank", "Financial services", "qualified", 82, "competitor_engagement", "Commented on a competitor thread"),
+    extraLead("ld_noah", "Noah Berg", "noah.b@fjord.example", "CTO", "Fjord Cloud", "Technology", "signal", 67, "hiring", "Hiring SRE leadership"),
   ];
+}
+
+function extraLead(id, name, email, title, company, industry, stage, score, signalType, detail) {
+  return {
+    id,
+    name,
+    email,
+    title,
+    company,
+    domain: `${company.toLowerCase().replace(/\s+/g, "")}.example`,
+    industry,
+    size: "1500",
+    location: "Global",
+    linkedin: "",
+    stage,
+    score,
+    reason: `${title} at ${company}. ${detail}.`,
+    signals: [{ type: signalType, detail }],
+  };
 }

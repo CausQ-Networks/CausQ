@@ -103,13 +103,13 @@ function renderDashboard() {
           <span><i class="dot replied"></i>Replied</span>
           <span><i class="dot booked"></i>Booked</span>
         </div>
-        <canvas id="graph" width="900" height="420"></canvas>
+        <canvas id="graph" width="980" height="500"></canvas>
       </div>
       <div class="glass booker">
         <div class="booker-head">
           <div>
             <p class="kicker">Auto-meeting booker</p>
-            <div class="count">${d.meetings_this_week || 0}</div>
+            <div class="count">${d.booked_this_week ?? d.meetings_this_week ?? 0}</div>
             <p class="muted">meetings booked this week</p>
           </div>
           ${d.week_full ? `<span class="week-full">WEEK FULL</span>` : ""}
@@ -140,7 +140,10 @@ function renderDashboard() {
     </div>
     <div class="stats">
       ${["signal", "qualified", "contacted", "replied", "booked"]
-        .map((s) => `<div class="glass stat"><b>${d.stages?.[s] || 0}</b><span>${s}</span></div>`)
+        .map((s) => {
+          const value = s === "booked" ? (d.booked_this_week ?? d.stages?.booked ?? 0) : (d.stages?.[s] || 0);
+          return `<div class="glass stat"><b>${value}</b><span>${s}</span></div>`;
+        })
         .join("")}
     </div>
   `;
@@ -188,61 +191,123 @@ function drawGraph(leads) {
     replied: "#e879f9",
     booked: "#34d399",
   };
-  const nodes = leads.slice(0, 12).map((lead, i) => {
-    const col = i % 4;
-    const row = Math.floor(i / 4);
+  const stageLabel = {
+    signal: "Signal",
+    qualified: "Qualified",
+    contacted: "Contacted",
+    replied: "Replied",
+    booked: "Booked",
+  };
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const featured = pickFeatured(leads);
+  const nodes = leads.map((lead, i) => {
+    const golden = 2.399963;
+    const radius = 46 + (i % 7) * 28 + Math.floor(i / 7) * 18;
+    const angle = i * golden;
     return {
       lead,
-      x: 110 + col * 190 + ((row % 2) * 28),
-      y: 90 + row * 110,
+      featured: featured.has(lead.id),
+      ox: w * 0.5 + Math.cos(angle) * radius * 1.55,
+      oy: h * 0.52 + Math.sin(angle * 0.92) * radius * 0.92,
+      phase: i * 0.7,
     };
   });
+  const ambient = Array.from({ length: 28 }, (_, i) => ({
+    ox: 36 + ((i * 97) % (w - 72)),
+    oy: 28 + ((i * 53) % (h - 56)),
+    phase: i * 0.45,
+    r: 2 + (i % 3),
+  }));
 
   let t = 0;
   function frame() {
-    t += 0.008;
+    t += reduceMotion ? 0 : 0.01;
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = "rgba(37, 111, 173, 0.18)";
+
+    ambient.forEach((n) => {
+      const x = n.ox + Math.sin(t + n.phase) * 6;
+      const y = n.oy + Math.cos(t * 0.8 + n.phase) * 5;
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(37, 111, 173, 0.28)";
+      ctx.arc(x, y, n.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const placed = nodes.map((n) => ({
+      ...n,
+      x: clamp(n.ox + Math.sin(t + n.phase) * 8, 28, w - 28),
+      y: clamp(n.oy + Math.cos(t * 0.85 + n.phase) * 7, 28, h - 28),
+    }));
+
     ctx.lineWidth = 1;
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const dx = nodes[i].x - nodes[j].x;
-        const dy = nodes[i].y - nodes[j].y;
-        if (dx * dx + dy * dy < 22000) {
-          ctx.beginPath();
-          ctx.moveTo(nodes[i].x, nodes[i].y);
-          ctx.lineTo(nodes[j].x, nodes[j].y);
-          ctx.stroke();
-        }
-      }
+    for (let i = 0; i < placed.length; i++) {
+      const near = placed
+        .map((other, j) => ({ j, d: dist2(placed[i], other) }))
+        .filter((item) => item.j !== i)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 3);
+      near.forEach((item) => {
+        if (item.j < i) return;
+        const other = placed[item.j];
+        ctx.strokeStyle = "rgba(37, 111, 173, 0.22)";
+        ctx.beginPath();
+        ctx.moveTo(placed[i].x, placed[i].y);
+        ctx.lineTo(other.x, other.y);
+        ctx.stroke();
+      });
     }
-    nodes.forEach((n, i) => {
-      const pulse = 1 + Math.sin(t * 3 + i) * 0.08;
+
+    placed.forEach((n, i) => {
+      const pulse = 1 + Math.sin(t * 2.4 + i) * 0.1;
       const color = colors[n.lead.stage] || "#38bdf8";
       ctx.beginPath();
       ctx.fillStyle = color;
-      ctx.globalAlpha = 0.18;
-      ctx.arc(n.x, n.y, 16 * pulse, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.16;
+      ctx.arc(n.x, n.y, (n.featured ? 18 : 11) * pulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.arc(n.x, n.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.arc(n.x, n.y, n.featured ? 6.5 : 4, 0, Math.PI * 2);
       ctx.fill();
-      if (["booked", "replied"].includes(n.lead.stage) || (n.lead.score || 0) >= 88) {
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        roundRect(ctx, n.x + 12, n.y - 18, 128, 38, 12);
+      if (n.featured) {
+        const labelW = 138;
+        const lx = Math.min(n.x + 12, w - labelW - 8);
+        const ly = Math.max(10, n.y - 22);
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.strokeStyle = "rgba(213,220,228,0.9)";
+        roundRect(ctx, lx, ly, labelW, 40, 12);
         ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = "#08192b";
         ctx.font = "600 12px Instrument Sans, sans-serif";
-        ctx.fillText(shortName(n.lead.name), n.x + 22, n.y - 2);
+        ctx.fillText(shortName(n.lead.name), lx + 10, ly + 16);
         ctx.fillStyle = "#6183a4";
         ctx.font = "500 11px Instrument Sans, sans-serif";
-        ctx.fillText((n.lead.title || n.lead.stage).slice(0, 18), n.x + 22, n.y + 13);
+        ctx.fillText(`${stageLabel[n.lead.stage] || n.lead.stage} · ${(n.lead.title || "").slice(0, 14)}`, lx + 10, ly + 31);
       }
     });
     if (state.view === "dashboard") requestAnimationFrame(frame);
   }
   frame();
+}
+
+function pickFeatured(leads) {
+  const ranked = [...leads].sort((a, b) => {
+    const rank = { booked: 5, replied: 4, qualified: 3, contacted: 2, signal: 1 };
+    return (rank[b.stage] || 0) - (rank[a.stage] || 0) || (b.score || 0) - (a.score || 0);
+  });
+  return new Set(ranked.slice(0, 6).map((l) => l.id));
+}
+
+function dist2(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return dx * dx + dy * dy;
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
 }
 
 function roundRect(ctx, x, y, w, h, r) {

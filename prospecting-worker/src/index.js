@@ -564,7 +564,21 @@ async function saveCampaign(db, workspaceId, body) {
   return getCampaign(db, workspaceId);
 }
 
+async function reconcileBookedLeads(db, workspaceId) {
+  // A calendar meeting is the source of truth for Booked. Keep lead.stage in sync.
+  await db
+    .prepare(
+      `UPDATE leads SET stage = 'booked', updated_at = ?
+       WHERE workspace_id = ?
+         AND id IN (SELECT lead_id FROM meetings WHERE workspace_id = ? AND lead_id IS NOT NULL AND lead_id != '')
+         AND stage != 'booked'`
+    )
+    .bind(nowIso(), workspaceId, workspaceId)
+    .run();
+}
+
 async function dashboard(env, workspaceId) {
+  await reconcileBookedLeads(env.DB, workspaceId);
   const leads = await listLeads(env.DB, workspaceId, new URL("https://local/"));
   const meetings = await listMeetings(env.DB, workspaceId);
   const monday = startOfWeekMonday(new Date());
@@ -578,11 +592,15 @@ async function dashboard(env, workspaceId) {
   const campaign = await getCampaign(env.DB, workspaceId);
   const stages = { signal: 0, qualified: 0, contacted: 0, replied: 0, booked: 0 };
   for (const lead of leads) stages[lead.stage] = (stages[lead.stage] || 0) + 1;
+  // Counter and Booked card both read this week's meetings.
+  const bookedThisWeek = weekMeetings.length;
+  stages.booked = bookedThisWeek;
   return {
     ok: true,
     workspace_id: workspaceId,
-    meetings_this_week: weekMeetings.length,
-    week_full: weekMeetings.length >= 8,
+    meetings_this_week: bookedThisWeek,
+    booked_this_week: bookedThisWeek,
+    week_full: bookedThisWeek >= 8,
     meetings: weekMeetings,
     leads,
     stages,

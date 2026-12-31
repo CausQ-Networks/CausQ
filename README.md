@@ -130,6 +130,8 @@ MailerSend. Use **Run demo flow** on the dashboard to walk website → ICP → s
    ```bash
    npx wrangler deploy
    ```
+   Or upload the committed bundle in `prospecting-worker/deploy/` with the
+   Cloudflare REST API. See `prospecting-worker/deploy/README.md`.
    Confirm the route `causq.com/api/prospecting/*` is attached. It is more
    specific than the forms Worker route `causq.com/api/*`.
 
