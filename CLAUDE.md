@@ -93,6 +93,14 @@ Cloudflare aggressively caches CSS/JS. When you change `styles.css` or
 
 Dates use the project's clock (mid-2026).
 
+- **Internal prospecting pipeline at /prospecting** (2026-12-31). Private
+  Gojiberry-style outbound tool for CausQ: website to ICP, CSV/manual leads,
+  scoring, approve-before-send outreach, LinkedIn assist-mode, Cal.com booking,
+  Auto-Meeting Booker dashboard in the light glass theme. Multi-tenant D1 schema
+  (`workspace_id` on every record), single-workspace UI. Backend is a new Worker
+  `causq-prospecting` on `causq.com/api/prospecting/*` so the forms Worker is
+  untouched. Access JWT gate. Do not merge until deploy is intended.
+
 - **Marketing site rebuilt as a Gojiberry-layout twin** (2026-12-31).
   Replaced the Hevn-style glass homepage with an original recreation of the
   gojiberry.ai marketing layout: warm peach hero, Fustat/Inter/DM Mono,
